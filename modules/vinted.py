@@ -1,16 +1,46 @@
 """Lecture d'une page de recherche publique Vinted France."""
 import json
+import math
+import socket
+import time
+from email.utils import parsedate_to_datetime
+from http.client import IncompleteRead
 import re
 import shutil
 from urllib.error import HTTPError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-from contracts import Listing
+from contracts import Listing, TemporarySourceError
 
 
 class VintedError(RuntimeError):
     """Échec de la requête ou réponse incompatible."""
+
+
+class TemporaryVintedError(TemporarySourceError, VintedError):
+    """Erreur récupérable par une nouvelle lecture."""
+
+
+def _delay(value: str) -> int:
+    value = value.strip()
+    try:
+        if value.isascii() and value.isdigit():
+            return int(value)
+        date = parsedate_to_datetime(value)
+        return max(0, math.ceil(date.timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 0
+
+
+def _http_error(status: int, retry_after: str = "") -> VintedError:
+    message = f"Vinted a répondu HTTP {status}"
+    if status == 403:
+        return VintedError(message + " — accès refusé, surveillance suspendue. "
+                           "Vérifier l’accès avant de relancer.")
+    if status in (408, 429, 500, 502, 503, 504):
+        return TemporaryVintedError(message, _delay(retry_after))
+    return VintedError(message)
 
 
 def _validate(url: str) -> str:
@@ -72,15 +102,18 @@ class VintedSource:
                 html = response.read().decode("utf-8")
         except HTTPError as exc:
             exc.close()
-            raise VintedError(f"Vinted a répondu HTTP {exc.code}") from exc
-        except (OSError, UnicodeError) as exc:
+            raise _http_error(exc.code, (exc.headers or {}).get("Retry-After", "")) from exc
+        except (OSError, UnicodeError, IncompleteRead) as exc:
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, (TimeoutError, ConnectionError, socket.gaierror, IncompleteRead)):
+                raise TemporaryVintedError("Connexion Vinted interrompue") from exc
             raise VintedError("Impossible de lire la page Vinted") from exc
         return parse_catalog(html)
 
 
 def _browser_fetch(url: str) -> list[Listing]:
     try:
-        from playwright.sync_api import Error, sync_playwright
+        from playwright.sync_api import Error, TimeoutError as BrowserTimeout, sync_playwright
     except ImportError as exc:
         raise VintedError("Installer Playwright et Chromium (voir README)") from exc
 
@@ -93,10 +126,17 @@ def _browser_fetch(url: str) -> list[Listing]:
                 if response is None:
                     raise VintedError("Aucune réponse du catalogue")
                 if not response.ok:
-                    raise VintedError(f"Vinted a répondu HTTP {response.status}")
+                    raise _http_error(response.status, response.headers.get("retry-after", ""))
                 _validate(page.url)
                 return parse_catalog(page.content())
             finally:
                 browser.close()
+    except BrowserTimeout as exc:
+        raise TemporaryVintedError("Délai de chargement dépassé") from exc
     except Error as exc:
+        transient = ("CONNECTION_RESET", "CONNECTION_CLOSED", "CONNECTION_REFUSED",
+                     "INTERNET_DISCONNECTED", "NAME_NOT_RESOLVED", "TIMED_OUT",
+                     "CONNECTION_TIMED_OUT", "NETWORK_CHANGED", "ADDRESS_UNREACHABLE")
+        if any(f"net::ERR_{code}" in str(exc) for code in transient):
+            raise TemporaryVintedError("Connexion Chromium interrompue") from exc
         raise VintedError(f"Échec de Chromium : {str(exc).splitlines()[0]}") from exc

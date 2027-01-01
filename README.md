@@ -79,9 +79,21 @@ Un changement de prix ou une réapparition ne déclenche aucune alerte.
 - `--db vinted.sqlite3` désigne le fichier local par défaut. Réutiliser le
   même fichier et la même URL sans fragment pour reprendre après redémarrage.
   Les URL et identifiants restent dans le fichier sans expiration.
-- Une erreur interrompt la boucle. Relancer avec la même base pour reprendre.
+- Une erreur permanente interrompt la boucle. Relancer avec la même base pour reprendre.
   Une alerte interrompue entre l’envoi et la validation SQLite peut être répétée.
 
 Seule la page demandée est surveillée. Privilégier la première page triée
 par date décroissante. Une annonce apparue puis disparue entre deux relevés
 peut être manquée. Une ancienne annonce jamais observée peut être signalée.
+
+### Reprise réseau (A1)
+
+En surveillance, une erreur temporaire de connexion, un délai dépassé ou
+un statut HTTP 408, 429, 500, 502, 503 ou 504 déclenche une nouvelle lecture.
+La pause commence à l’intervalle choisi puis double jusqu’à 300 secondes,
+sans jamais descendre sous l’intervalle configuré ou un délai Retry-After
+valide (secondes ou date HTTP). Un succès réinitialise la pause.
+Seuls les relevés réussis comptent pour `--cycles`. Les tentatives peuvent
+donc continuer indéfiniment jusqu’à Ctrl+C. Un 403 suspend la surveillance
+avec un diagnostic. Vérifier l’accès puis relancer avec la même base.
+La lecture ponctuelle avec `demo.py` conserve une seule tentative.
