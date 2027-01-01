@@ -72,7 +72,7 @@ def run_many(args: argparse.Namespace) -> None:
         source, rules, interval, drops = jobs[name]
         with closing(sqlite3.connect(args.db, timeout=30)) as db:
             monitor = Monitor(source, source.url, db, price_drops=drops)
-            queue = Outbox(db, source.url, discord.channel, discord) if discord else None
+            queue = Outbox(db, source.url, discord.channel, discord, search_name=name) if discord else None
             notifier = Deduplicated(db, discord.channel if discord else "console", queue or Console())
             watch(monitor, rules, notifier, interval, args.cycles,
                   flush=queue.flush if queue else None, wait=stop.wait,
@@ -162,7 +162,7 @@ def main() -> None:
                 status = Status(db, source.url, "Recherche unique")
                 if args.discord:
                     discord = discord_target()
-                    queue = Outbox(db, source.url, discord.channel, discord)
+                    queue = Outbox(db, source.url, discord.channel, discord, search_name="Recherche unique")
                     watch(monitor, rules, queue, args.interval, args.cycles, flush=queue.flush, status=status)
                 else:
                     watch(monitor, rules, Console(), args.interval, args.cycles, status=status)

@@ -337,3 +337,16 @@ Seules les annonces encore visibles ou réapparues sur la page surveillée
 peuvent être comparées. Pour suivre les articles au-dessus du budget,
 appliquer le plafond dans le bot et éviter un plafond dans l’URL Vinted.
 La prévisualisation ignore l’historique des prix.
+
+## Cartes Discord enrichies (C4)
+
+Avec `--discord`, les nouvelles alertes incluent automatiquement la photo
+principale (ou la miniature si nécessaire), la marque, la taille et le nom de
+la recherche. En mode URL seule, le pied de carte indique « Recherche unique ».
+Le titre reste cliquable si le lien est disponible. Les baisses conservent
+l’ancien prix, le nouveau prix et la réduction.
+
+Les champs absents sont omis. SQLite conserve les valeurs au moment de la
+détection, y compris après un rejet et une relance. Les anciennes alertes
+restent compatibles. Seule l’URL de la photo est conservée. L’affichage dépend
+de sa disponibilité lors de la lecture par Discord.

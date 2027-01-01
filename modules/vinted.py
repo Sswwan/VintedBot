@@ -91,6 +91,16 @@ def _attributes(product: dict) -> tuple[str | None, str | None]:
     return fields.get("marque") or fields.get("brand"), fields.get("taille") or fields.get("size")
 
 
+def _photo_url(product: dict) -> str | None:
+    photos = product.get("photos")
+    candidates = [p.get("url") for p in photos if isinstance(p, dict)] if isinstance(photos, list) else []
+    for url in [*candidates, product.get("thumbnailUrl")]:
+        if (isinstance(url, str) and len(url) <= 2048
+                and re.fullmatch(r"https://images[0-9]*\.vinted\.net/[^\s\\]+", url)):
+            return url
+    return None
+
+
 def _listing(product: dict) -> Listing:
     price = product["price"]
     amount = str(price["amount"])
@@ -103,7 +113,7 @@ def _listing(product: dict) -> Listing:
         raise VintedError("Identifiant ou titre invalide")
     cents = int(euros) * 100 + int(fraction.ljust(2, "0"))
     return Listing(item_id, title, cents, _item_url(product.get("url"), item_id),
-                   *_attributes(product))
+                   *_attributes(product), photo_url=_photo_url(product))
 
 
 def parse_catalog(html: str) -> list[Listing]:

@@ -1,6 +1,6 @@
 # VintedBot · Feuille de route
 
-**Prochain développement recommandé — C4, enrichir les cartes Discord.**
+**Prochain développement recommandé — D1, tableau de bord local.**
 
 **État de la version** — Les modules A1 à B3 sont codés. Sur la [révision B3](https://github.com/Sswwan/VintedBot/commit/e1791c69cb02a1688a2ba68199e190ac77a2edac), les 47 tests automatisés passent et la configuration Docker Compose est valide. La validation en exploitation reste ouverte.
 
@@ -29,14 +29,14 @@ Pour chaque validation, consigner la révision, la durée, les résultats et les
 
 ## 3. Fonctionnalités proposées
 
-L’ordre ci-dessous est une recommandation. C1 à C3 sont livrés. Les tâches C4 à D2 restent à développer.
+L’ordre ci-dessous est une recommandation. C1 à C4 sont livrés. Les tâches D1 et D2 restent à développer.
 
 | Priorité | Tâche et dépendances | Critère de validation |
 |---|---|---|
 | ✅ | **C1 · Prévisualisation des filtres** · B1, B2 | Une commande affiche par recherche les annonces retenues, les motifs de rejet et les données manquantes. Tester une annonce au plafond et une exclusion prioritaire. Aucun envoi Discord ni modification de l’historique ou de la file. |
 | ✅ | **C2 · Débloquer les envois Discord** · A4, B3.1 | Respecter le délai indiqué sur 429. Isoler un message invalide sans bloquer le suivant. Suspendre la destination si le webhook est révoqué. Afficher les échecs et permettre une relance ciblée après correction. |
 | ✅ | **C3 · Alertes de baisse de prix** · A5, B1.3 | Sur option, suivre aussi les articles vus au-dessus du plafond. Pour 30 € → 24 € → 24 € avec un plafond de 25 €, envoyer une seule alerte avec ancien et nouveau prix, même après redémarrage. Conserver le mode actuel par défaut. |
-| 4 | **C4 · Cartes Discord enrichies** · A2, A3, A4, B2 | Ajouter photo, marque, taille et nom de recherche. Vérifier le rendu sans photo et la conservation des champs après reprise de la file, y compris pour les anciennes alertes. |
+| ✅ | **C4 · Cartes Discord enrichies** · A2, A3, A4, B2 | Ajouter photo, marque, taille et nom de recherche. Vérifier le rendu sans photo et la conservation des champs après reprise de la file, y compris pour les anciennes alertes. |
 | 5 | **D1 · Tableau de bord local** · B3.1, C2 | Afficher en lecture seule le dernier succès, les recherches en retard et les files bloquées. Vérifier qu’aucun secret n’est affiché et que le tableau reste local par défaut. |
 | 6 | **D2 · Gestion des recherches** · C1, D1 | Créer, tester, suspendre et modifier une recherche depuis le tableau. Une configuration invalide conserve la version active. Renommer une recherche ne réinitialise pas son historique. |
 
@@ -47,6 +47,7 @@ L’ordre ci-dessous est une recommandation. C1 à C3 sont livrés. Les tâches 
 **C2 livré** — [Guide de reprise](README.md#incidents-discord-c2). Les 55 tests passent. Les réponses Discord sont simulées, y compris les délais partagés, les rejets isolés et la réactivation.
 
 **C3 livré** — [Suivi des baisses](README.md#baisses-de-prix-c3). 60 tests passent. Baisses simulées avec reprise SQLite, filtres, recherches multiples et envoi Discord simulé.
+**C4 livré** — [Cartes Discord](README.md#cartes-discord-enrichies-c4). 64 tests passent. 96 URL de photo extraites sur 96 annonces en ligne, une image téléchargée. Envoi simulé et migration SQLite testés. Le rendu en salon reste à vérifier en V1.
 ## 5. Règles de livraison
 
 

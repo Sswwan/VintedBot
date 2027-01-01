@@ -1,3 +1,4 @@
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch, call
 
@@ -29,4 +30,4 @@ class WatchTest(TestCase):
     @patch("watch.Discord.send")
     def test_discord(self, send):
         self.run_watch("--discord", "--max-price", "20,00")
-        send.assert_called_once_with(ITEMS[0])
+        send.assert_called_once_with(replace(ITEMS[0], search_name="Recherche unique"))

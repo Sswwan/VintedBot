@@ -11,6 +11,8 @@ class Listing:
     brand: str | None = None
     size: str | None = None
     previous_price_cents: int | None = None
+    photo_url: str | None = None
+    search_name: str | None = None
 
     @property
     def event_id(self) -> str:

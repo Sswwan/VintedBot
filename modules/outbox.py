@@ -1,4 +1,5 @@
 """File persistante par recherche et destination, avec un seul expéditeur."""
+import json
 import logging
 import sqlite3
 import time
@@ -13,7 +14,9 @@ from contracts import DeliveryError, Listing, Notifier
 
 
 class Outbox:
-    def __init__(self, db: sqlite3.Connection, search: str, channel: str, target: Notifier):
+    def __init__(self, db: sqlite3.Connection, search: str, channel: str, target: Notifier,
+                 *, search_name: str | None = None):
+        self.search_name = search_name
         self.db = db
         self.scope = (search, channel)
         self.target = target
@@ -37,11 +40,16 @@ class Outbox:
                 if "previous_cents" not in columns:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN previous_cents INTEGER")
 
+                if "metadata" not in columns:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN metadata TEXT")
+
     def send(self, item: Listing) -> None:
+        metadata = json.dumps(dict(brand=item.brand, size=item.size, photo_url=item.photo_url,
+                                   search_name=self.search_name or item.search_name))
         # Même transaction que l'identifiant vu. Le moniteur valide les deux.
-        self.db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url, previous_cents)
-            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(search, channel, item_id) DO NOTHING""",
-            (*self.scope, item.event_id, item.title, item.price_cents, item.url, item.previous_price_cents))
+        self.db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url, previous_cents, metadata)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(search, channel, item_id) DO NOTHING""",
+            (*self.scope, item.event_id, item.title, item.price_cents, item.url, item.previous_price_cents, metadata))
 
     def flush(self) -> None:
         if self.db.in_transaction:
@@ -58,22 +66,23 @@ class Outbox:
             with self.db:
                 self.db.execute("DELETE FROM pauses WHERE channel=?", (channel,))
         while True:
-            row = self.db.execute("""SELECT seq, item_id, title, cents, url, previous_cents FROM outbox
+            row = self.db.execute("""SELECT seq, item_id, title, cents, url, previous_cents, metadata FROM outbox
                 WHERE search=? AND channel=? ORDER BY seq LIMIT 1""", self.scope).fetchone()
             if row is None:
                 with self.db:
                     self.db.execute("DELETE FROM blocked WHERE search=? AND channel=?", self.scope)
                 return
             try:
-                _, event_id, title, cents, url, previous = row
+                _, event_id, title, cents, url, previous, metadata = row
                 item_id = event_id.split(":", 2)[-1] if previous is not None else event_id
-                self.target.send(Listing(item_id, title, cents, url, previous_price_cents=previous))
+                self.target.send(Listing(item_id, title, cents, url, previous_price_cents=previous,
+                                         **json.loads(metadata or "{}")))
             except DeliveryError as exc:
                 with self.db:
                     if exc.invalid:
                         cursor = self.db.execute("""INSERT INTO rejected
-                            (search, channel, item_id, title, cents, url, previous_cents, reason)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (*self.scope, *row[1:], str(exc)))
+                            (search, channel, item_id, title, cents, url, previous_cents, metadata, reason)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", (*self.scope, *row[1:], str(exc)))
                         self.db.execute("DELETE FROM outbox WHERE seq=?", (row[0],))
                         logging.warning("Alerte isolée #%d — %s", cursor.lastrowid, exc)
                         continue
@@ -92,9 +101,10 @@ class Outbox:
 
 def retry(db: sqlite3.Connection, failure_id: int) -> None:
     """Réinsérer uniquement le message choisi, sans appel réseau."""
-    extra = ", previous_cents" if all(
-        "previous_cents" in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
-        for table in ("outbox", "rejected")) else ""
+    shared = set.intersection(*(
+        {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        for table in ("outbox", "rejected")))
+    extra = "".join(", " + field for field in ("previous_cents", "metadata") if field in shared)
     with db:
         cursor = db.execute(f"""INSERT INTO outbox(search, channel, item_id, title, cents, url{extra})
             SELECT search, channel, item_id, title, cents, url{extra} FROM rejected WHERE id=?""",

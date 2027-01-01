@@ -55,6 +55,14 @@ class Discord:
         }
         if item.url:
             embed["url"] = item.url
+        if item.photo_url:
+            embed["image"] = {"url": item.photo_url}
+        fields = [{"name": label, "value": value[:256], "inline": True}
+                  for label, value in (("Marque", item.brand), ("Taille", item.size)) if value]
+        if fields:
+            embed["fields"] = fields
+        if item.search_name:
+            embed["footer"] = {"text": "Recherche · " + item.search_name[:256]}
         body = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
         connection = HTTPSConnection("discord.com", timeout=10)
         try:

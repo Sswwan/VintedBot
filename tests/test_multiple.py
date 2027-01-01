@@ -94,7 +94,9 @@ class MultipleTest(TestCase):
             os.environ["DISCORD_WEBHOOK_URL"] = hook
             fetch.return_value = page
             run_many(self.args)
-        send.assert_called_once_with(LOW)
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[0].id, LOW.id)
+        self.assertIn(send.call_args.args[0].search_name, ("A", "B"))
         with sqlite3.connect(self.args.db) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM seen").fetchone(), (2,))
 
