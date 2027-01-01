@@ -22,6 +22,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
 | Filtrer par prix | Rule | modules/price.py |
+| Conserver les alertes Discord | Notifier | modules/outbox.py |
 | Alerter sur Discord | Notifier | modules/discord.py |
 | Envoyer une alerte | Notifier | modules/console.py |
 
@@ -123,6 +124,19 @@ Le premier relevé d’une nouvelle recherche reste silencieux. Le salon reçoit
 ensuite une carte par nouveauté avec son prix et son titre cliquable si
 le lien est disponible. Les mentions sont désactivées.
 
-Si Discord refuse l’envoi ou ne confirme pas le message, la surveillance
-s’arrête. Vérifier le salon avant de relancer avec la même base. Un envoi
-déjà accepté dont la confirmation a été perdue peut être répété.
+### Envoi différé (A4)
+
+Avec `--discord`, SQLite enregistre l’alerte et son identifiant vu dans
+la même transaction. Aucun réglage supplémentaire n’est nécessaire.
+La file conserve le titre, le prix et le lien observés, sans jeton Discord.
+
+En cas d’échec, la surveillance continue. Les alertes attendent dans l’ordre
+d’arrivée jusqu’à confirmation. La première erreur suspend les envois
+jusqu’au prochain relevé. Un rejet permanent peut donc bloquer la file.
+Vérifier les journaux et la configuration du webhook.
+
+Pour reprendre après redémarrage, utiliser le même fichier SQLite, la même
+URL de recherche et le même identifiant de webhook. La file est traitée avant
+la première lecture, même si les articles ont disparu. Lancer un seul
+expéditeur par file. Si Discord accepte une alerte puis que sa confirmation
+ou la suppression locale échoue, un doublon reste possible.

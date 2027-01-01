@@ -1,4 +1,5 @@
 import logging
+from typing import Callable
 import time
 
 from contracts import Notifier, Rule, Source, TemporarySourceError
@@ -11,20 +12,27 @@ def run_once(source: Source, rules: tuple[Rule, ...], notifier: Notifier) -> Non
 
 
 def watch(source: Source, rules: tuple[Rule, ...], notifier: Notifier,
-          interval: int = 60, cycles: int | None = None) -> None:
+          interval: int = 60, cycles: int | None = None, *,
+          flush: Callable[[], None] | None = None) -> None:
     if interval < 1 or (cycles is not None and cycles < 1):
         raise ValueError("Intervalle et nombre de cycles strictement positifs requis")
     delay = min(interval, 300)
+    if flush:
+        flush()
     while True:
         try:
             run_once(source, rules, notifier)
         except TemporarySourceError as exc:
             pause = max(interval, delay, exc.retry_after)
             logging.warning("%s — nouvelle lecture dans %d s", exc, pause)
+            if flush:
+                flush()
             time.sleep(pause)
             delay = min(300, delay * 2)
             continue
         delay = min(interval, 300)
+        if flush:
+            flush()
         if cycles is not None:
             cycles -= 1
             if not cycles:

@@ -3,10 +3,10 @@ import json
 import re
 from http.client import HTTPException, HTTPSConnection
 
-from contracts import Listing
+from contracts import DeliveryError, Listing
 
 
-class DiscordError(RuntimeError):
+class DiscordError(DeliveryError):
     """Diagnostic sans URL ni jeton."""
 
 
@@ -18,6 +18,7 @@ class Discord:
         )
         if not match:
             raise DiscordError("DISCORD_WEBHOOK_URL absent ou invalide")
+        self.channel = "discord:" + match[1].split("/")[-2]
         self._path = match[1] + "?wait=true"
 
     def send(self, item: Listing) -> None:

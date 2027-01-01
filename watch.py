@@ -2,11 +2,13 @@ import argparse
 import logging
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from modules.console import Console
 from modules.discord import Discord, DiscordError
 from modules.monitor import Monitor
+from modules.outbox import Outbox
 from modules.vinted import VintedError, VintedSource
 from orchestrator import watch
 
@@ -22,9 +24,14 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
         source = VintedSource(args.url)
-        monitor = Monitor(source, source.url, args.db)
-        notifier = Discord(os.environ.pop("DISCORD_WEBHOOK_URL", "")) if args.discord else Console()
-        watch(monitor, (), notifier, args.interval, args.cycles)
+        with closing(sqlite3.connect(args.db)) as db:
+            monitor = Monitor(source, source.url, db)
+            if args.discord:
+                discord = Discord(os.environ.pop("DISCORD_WEBHOOK_URL", ""))
+                queue = Outbox(db, source.url, discord.channel, discord)
+                watch(monitor, (), queue, args.interval, args.cycles, flush=queue.flush)
+            else:
+                watch(monitor, (), Console(), args.interval, args.cycles)
     except KeyboardInterrupt:
         logging.info("Surveillance arrêtée")
     except (DiscordError, VintedError, ValueError, sqlite3.Error) as exc:

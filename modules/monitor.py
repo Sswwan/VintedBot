@@ -1,7 +1,7 @@
 """Source incrémentale. Consommer entièrement chaque relevé avant le suivant."""
 import logging
 import sqlite3
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 from typing import Iterator
 
@@ -9,7 +9,7 @@ from contracts import Listing, Source
 
 
 class Monitor:
-    def __init__(self, source: Source, key: str, database: Path):
+    def __init__(self, source: Source, key: str, database: Path | sqlite3.Connection):
         self.source = source
         self.key = key
         self.database = database
@@ -17,7 +17,9 @@ class Monitor:
     def fetch(self) -> Iterator[Listing]:
         # Terminer la lecture réseau avant de modifier l'historique.
         items = list(self.source.fetch())
-        with closing(sqlite3.connect(self.database)) as db:
+        connection = (nullcontext(self.database) if isinstance(self.database, sqlite3.Connection)
+                      else closing(sqlite3.connect(self.database)))
+        with connection as db:
             db.execute("CREATE TABLE IF NOT EXISTS searches (name TEXT PRIMARY KEY)")
             db.execute("CREATE TABLE IF NOT EXISTS seen (name TEXT, id TEXT, PRIMARY KEY(name,id))")
             with db:
