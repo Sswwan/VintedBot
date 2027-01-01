@@ -18,6 +18,8 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
+| Charger des recherches nommées | Search | modules/config.py |
+| Dédupliquer les alertes entre recherches | Notifier | modules/dedup.py |
 | Surveiller les nouveaux identifiants | Source | modules/monitor.py |
 | Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
@@ -154,3 +156,39 @@ ne s'applique. Ajouter `--discord` pour filtrer avant la mise en file.
 
 Le filtre s'applique à la première détection. Modifier le plafond ne rejoue
 pas les annonces déjà vues et ne supprime pas les alertes déjà en file.
+
+## Recherches multiples (B1)
+
+Copier le [fichier d’exemple](searches.example.json), adapter les recherches
+puis lancer la surveillance.
+
+```sh
+cp searches.example.json searches.json
+python3 -u watch.py --config searches.json
+```
+
+Ajouter `--discord` pour utiliser le webhook configuré ou `--cycles 2` pour
+deux relevés réussis par recherche. Utiliser une base SQLite sur disque.
+L’appel historique avec une seule URL reste disponible.
+
+| Champ JSON | Valeur |
+|---|---|
+| name | Nom unique utilisé dans les journaux |
+| url | URL de catalogue Vinted France unique, fragment ignoré |
+| interval | Pause entière en secondes après lecture, 60 par défaut |
+| max_price | Plafond inclus en euros, par exemple 20.50 ou "20,50". Facultatif |
+
+Le fichier entier est validé avant la première requête. En mode fichier,
+les options globales `--interval` et `--max-price` sont désactivées.
+Chaque recherche utilise son propre thread et peut lancer un Chromium
+simultanément aux autres. Adapter le nombre de recherches à la mémoire
+disponible. Un 403 suspend uniquement la recherche concernée. Relancer
+le programme après vérification de l’accès pour la réactiver.
+
+L’historique et les files restent séparés par URL. En mode fichier, le
+premier filtre qui accepte une nouveauté réserve son identifiant dans
+SQLite pour la destination (console ou identifiant du webhook). Une autre
+recherche peut donc signaler une annonce rejetée par le premier filtre.
+La réservation survit au redémarrage. Si une alerte est encore en attente,
+conserver sa recherche d’origine dans le fichier pour permettre sa livraison.
+Les alertes de l’ancien mode mono-URL ne sont pas importées dans ce registre.

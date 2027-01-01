@@ -1,13 +1,13 @@
 # VintedBot · Feuille de route
 
-**A1 à A5 sont codés.** Les 35 tests automatisés passent sur [la révision A5](https://github.com/Sswwan/VintedBot/commit/cef7f3d7ae3350114d71fb3717886212e4eca65f). La première version reste à valider sur Discord et sur une durée de 24 h.
+**A1 à A5 et B1 sont codés.** Les 39 tests automatisés passent. La première version reste à valider sur Discord et sur une durée de 24 h.
 
 **Prochain test recommandé** — V1, réception sur téléphone.  
-**Prochain développement recommandé** — B1.1, configuration de plusieurs recherches. Ce travail peut avancer pendant la validation.
+**Prochain développement recommandé** — B2.1, filtres par mots-clés. Ce travail peut avancer pendant la validation.
 
 ## 1. Fonctionnalités disponibles
 
-Le bot surveille une page de résultats Vinted France par lancement. Le premier relevé est silencieux. SQLite mémorise les identifiants par URL, y compris après redémarrage. Voir le [guide de lancement](README.md).
+Le bot surveille une page de résultats Vinted France par recherche. Le premier relevé est silencieux. SQLite mémorise les identifiants par URL, y compris après redémarrage. Voir le [guide de lancement](README.md).
 
 | Livraison | Fonctionnement vérifié | Limite connue |
 |---|---|---|
@@ -24,21 +24,21 @@ Le bot surveille une page de résultats Vinted France par lancement. Le premier 
 
 Pour clôturer V1 et V2, joindre un bilan sans secret avec la révision testée, la durée et les écarts observés. Laisser le contrôle ouvert si aucune nouveauté admissible n’apparaît ou si une perte ou un doublon reste inexpliqué. Une annonce disparue entre deux relevés peut échapper au bot.
 
-## 3. Développements proposés
+## 3. Développements et priorités
 
 Les identifiants B1 à B3 restent valables. Chaque sous-tâche peut être demandée séparément.
 
 | Priorité et tâche | Dépend de | Travail et critère de fin |
 |---|---|---|
-| 1 · B1.1 Configuration | A5 | Charger plusieurs recherches nommées avec URL, intervalle et plafond facultatif. Rejeter une entrée invalide avant tout accès réseau. Conserver la commande actuelle pour une URL. |
-| 2 · B1.2 Planification | B1.1 | Planifier chaque recherche indépendamment. Simuler deux intervalles distincts et vérifier qu’un 403 ou un délai de reprise sur l’une ne suspend pas l’autre. |
-| 3 · B1.3 Historique et alertes | B1.2 | Tester deux recherches qui se recoupent, puis redémarrer. Vérifier les plafonds, la séparation des files et le nombre d’alertes par identifiant. |
+| ✅ B1.1 Configuration | A5 | Charger plusieurs recherches nommées avec URL, intervalle et plafond facultatif. Rejeter une entrée invalide avant tout accès réseau. Conserver la commande actuelle pour une URL. |
+| ✅ B1.2 Planification | B1.1 | Planifier chaque recherche indépendamment. Simuler deux intervalles distincts et vérifier qu’un 403 ou un délai de reprise sur l’une ne suspend pas l’autre. |
+| ✅ B1.3 Historique et alertes | B1.2 | Tester deux recherches qui se recoupent, puis redémarrer. Vérifier les plafonds, la séparation des files et le nombre d’alertes par identifiant. |
 | 4 · B2.1 Mots-clés | B1.1 | Ajouter des règles d’inclusion et d’exclusion par recherche. Tester les variantes de casse, les conflits et le cumul avec le prix maximal. |
 | 5 · B2.2 Marque et taille | A2, B1.1 | Vérifier les champs disponibles sur Vinted avant d’étendre `Listing`. Tester les champs absents et les annonces sans filtre actif. |
 | 6 · B3.1 Suivi des incidents | B1.2 | Afficher par recherche le dernier succès, la prochaine tentative et le nombre d’alertes en attente. Signaler une file bloquée sans exposer de secret. |
 | 7 · B3.2 Hébergement continu | V2, B1.3, B3.1 | Conserver SQLite sur un volume persistant, limiter la taille des journaux et tester un redémarrage de l’hôte sans lancer deux expéditeurs pour la même file. |
 
-**Décision à prendre avant B1.3** — Si une annonce correspond à deux recherches, faut-il une alerte par recherche ou une seule par salon ? La première option conserve le fonctionnement actuel par URL. La seconde réduit les répétitions mais nécessite une déduplication commune aux recherches.
+**B1 livré** — [Guide de configuration](README.md#recherches-multiples-b1). Une seule alerte par identifiant et par destination en mode fichier, après filtrage. Les essais de chevauchement et de refus HTTP sont simulés. Deux recherches Vinted réelles ont initialisé leurs historiques en parallèle.
 
 ## 4. Règles de livraison
 

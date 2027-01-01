@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 *.html
 *.sqlite3*
+searches.json

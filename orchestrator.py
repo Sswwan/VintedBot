@@ -13,7 +13,8 @@ def run_once(source: Source, rules: tuple[Rule, ...], notifier: Notifier) -> Non
 
 def watch(source: Source, rules: tuple[Rule, ...], notifier: Notifier,
           interval: int = 60, cycles: int | None = None, *,
-          flush: Callable[[], None] | None = None) -> None:
+          flush: Callable[[], None] | None = None,
+          wait: Callable[[int], bool] | None = None) -> None:
     if interval < 1 or (cycles is not None and cycles < 1):
         raise ValueError("Intervalle et nombre de cycles strictement positifs requis")
     delay = min(interval, 300)
@@ -27,7 +28,10 @@ def watch(source: Source, rules: tuple[Rule, ...], notifier: Notifier,
             logging.warning("%s — nouvelle lecture dans %d s", exc, pause)
             if flush:
                 flush()
-            time.sleep(pause)
+            if wait is None:
+                time.sleep(pause)
+            elif wait(pause):
+                return
             delay = min(300, delay * 2)
             continue
         delay = min(interval, 300)
@@ -37,4 +41,7 @@ def watch(source: Source, rules: tuple[Rule, ...], notifier: Notifier,
             cycles -= 1
             if not cycles:
                 return
-        time.sleep(interval)
+        if wait is None:
+            time.sleep(interval)
+        elif wait(interval):
+            return
