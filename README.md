@@ -22,6 +22,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
 | Filtrer par prix | Rule | modules/price.py |
+| Alerter sur Discord | Notifier | modules/discord.py |
 | Envoyer une alerte | Notifier | modules/console.py |
 
 Seul `demo.py` choisit les implémentations. Pour ajouter un filtre de marque,
@@ -75,7 +76,7 @@ python3 -u watch.py 'https://www.vinted.fr/catalog?search_text=veste&order=newes
 
 Le premier relevé réussi initialise la référence sans alerte, même si elle
 est vide. Ensuite, seuls les identifiants jamais vus pour cette URL sont
-affichés sur la sortie standard. Les compteurs vont sur la sortie d’erreur.
+affichés par défaut sur la sortie standard. Les compteurs vont sur la sortie d’erreur.
 Un changement de prix ou une réapparition ne déclenche aucune alerte.
 
 - Pause de 60 secondes par défaut après chaque relevé. Arrêt avec Ctrl+C.
@@ -101,3 +102,27 @@ Seuls les relevés réussis comptent pour `--cycles`. Les tentatives peuvent
 donc continuer indéfiniment jusqu’à Ctrl+C. Un 403 suspend la surveillance
 avec un diagnostic. Vérifier l’accès puis relancer avec la même base.
 La lecture ponctuelle avec `demo.py` conserve une seule tentative.
+
+## Alertes Discord (A3)
+
+Dans les paramètres d’un salon texte Discord, ouvrir Intégrations puis
+Webhooks. Créer un webhook et copier son URL. Dans Bash, saisir les commandes
+suivantes en collant l’URL quand la première commande le demande.
+
+```bash
+read -rsp 'Webhook Discord : ' DISCORD_WEBHOOK_URL
+echo
+export DISCORD_WEBHOOK_URL
+python3 -u watch.py 'https://www.vinted.fr/catalog?search_text=veste&order=newest_first' --discord
+unset DISCORD_WEBHOOK_URL
+```
+
+Garder cette URL secrète. Le programme lit la variable d’environnement,
+sans charger de fichier .env. Sans `--discord`, les alertes restent en console.
+Le premier relevé d’une nouvelle recherche reste silencieux. Le salon reçoit
+ensuite une carte par nouveauté avec son prix et son titre cliquable si
+le lien est disponible. Les mentions sont désactivées.
+
+Si Discord refuse l’envoi ou ne confirme pas le message, la surveillance
+s’arrête. Vérifier le salon avant de relancer avec la même base. Un envoi
+déjà accepté dont la confirmation a été perdue peut être répété.

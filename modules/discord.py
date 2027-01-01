@@ -1,0 +1,48 @@
+"""Notifications par webhook Discord avec confirmation de livraison."""
+import json
+import re
+from http.client import HTTPException, HTTPSConnection
+
+from contracts import Listing
+
+
+class DiscordError(RuntimeError):
+    """Diagnostic sans URL ni jeton."""
+
+
+class Discord:
+    def __init__(self, webhook: str):
+        match = re.fullmatch(
+            r"https://discord\.com(/api/(?:v[0-9]+/)?webhooks/[0-9]+/[A-Za-z0-9._-]+)",
+            webhook.strip(),
+        )
+        if not match:
+            raise DiscordError("DISCORD_WEBHOOK_URL absent ou invalide")
+        self._path = match[1] + "?wait=true"
+
+    def send(self, item: Listing) -> None:
+        euros, cents = divmod(item.price_cents, 100)
+        embed = {
+            "title": item.title[:256],
+            "description": f"{euros},{cents:02d} €",
+            "color": 0x007782,
+        }
+        if item.url:
+            embed["url"] = item.url
+        body = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
+        connection = HTTPSConnection("discord.com", timeout=10)
+        try:
+            connection.request("POST", self._path, body, {
+                "Content-Type": "application/json",
+                "User-Agent": "DiscordBot (https://github.com/Sswwan/VintedBot, 1.0)",
+            })
+            response = connection.getresponse()
+            if response.status != 200:
+                raise DiscordError(f"Envoi Discord refusé (HTTP {response.status})")
+            message = json.loads(response.read())
+            if not isinstance(message, dict) or not message.get("id"):
+                raise DiscordError("Confirmation Discord manquante")
+        except (OSError, HTTPException, ValueError):
+            raise DiscordError("Envoi Discord non confirmé. Vérifier le salon.") from None
+        finally:
+            connection.close()
