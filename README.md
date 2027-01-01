@@ -140,3 +140,17 @@ URL de recherche et le même identifiant de webhook. La file est traitée avant
 la première lecture, même si les articles ont disparu. Lancer un seul
 expéditeur par file. Si Discord accepte une alerte puis que sa confirmation
 ou la suppression locale échoue, un doublon reste possible.
+
+### Prix maximal (A5)
+
+```sh
+python3 watch.py 'https://www.vinted.fr/catalog?search_text=veste&order=newest_first' --max-price 20
+```
+
+Le plafond en euros inclut 20 € et exclut 20,01 € dans cet exemple.
+Le prix ne comprend ni le port ni la protection acheteur. Les formats
+`19,99` et `19.99` sont équivalents. Sans cette option, aucun plafond local
+ne s'applique. Ajouter `--discord` pour filtrer avant la mise en file.
+
+Le filtre s'applique à la première détection. Modifier le plafond ne rejoue
+pas les annonces déjà vues et ne supprime pas les alertes déjà en file.
