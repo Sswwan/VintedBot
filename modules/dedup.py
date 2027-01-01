@@ -15,5 +15,5 @@ class Deduplicated:
 
     def send(self, item: Listing) -> None:
         if self.db.execute("INSERT OR IGNORE INTO routed VALUES (?, ?)",
-                           (self.channel, item.id)).rowcount:
+                           (self.channel, item.event_id)).rowcount:
             self.target.send(item)

@@ -7,6 +7,7 @@ from threading import Lock
 
 # Une seule requête simultanée par destination dans le processus de surveillance.
 _locks = defaultdict(Lock)
+_schema_lock = Lock()
 
 from contracts import DeliveryError, Listing, Notifier
 
@@ -30,11 +31,17 @@ class Outbox:
             id INTEGER PRIMARY KEY AUTOINCREMENT, search TEXT, channel TEXT,
             item_id TEXT, title TEXT, cents INTEGER, url TEXT, reason TEXT)""")
 
+        with _schema_lock:
+            for table in ("outbox", "rejected"):
+                columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                if "previous_cents" not in columns:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN previous_cents INTEGER")
+
     def send(self, item: Listing) -> None:
         # Même transaction que l'identifiant vu. Le moniteur valide les deux.
-        self.db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url)
-            VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(search, channel, item_id) DO NOTHING""",
-            (*self.scope, item.id, item.title, item.price_cents, item.url))
+        self.db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url, previous_cents)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(search, channel, item_id) DO NOTHING""",
+            (*self.scope, item.event_id, item.title, item.price_cents, item.url, item.previous_price_cents))
 
     def flush(self) -> None:
         if self.db.in_transaction:
@@ -51,20 +58,22 @@ class Outbox:
             with self.db:
                 self.db.execute("DELETE FROM pauses WHERE channel=?", (channel,))
         while True:
-            row = self.db.execute("""SELECT seq, item_id, title, cents, url FROM outbox
+            row = self.db.execute("""SELECT seq, item_id, title, cents, url, previous_cents FROM outbox
                 WHERE search=? AND channel=? ORDER BY seq LIMIT 1""", self.scope).fetchone()
             if row is None:
                 with self.db:
                     self.db.execute("DELETE FROM blocked WHERE search=? AND channel=?", self.scope)
                 return
             try:
-                self.target.send(Listing(*row[1:]))
+                _, event_id, title, cents, url, previous = row
+                item_id = event_id.split(":", 2)[-1] if previous is not None else event_id
+                self.target.send(Listing(item_id, title, cents, url, previous_price_cents=previous))
             except DeliveryError as exc:
                 with self.db:
                     if exc.invalid:
                         cursor = self.db.execute("""INSERT INTO rejected
-                            (search, channel, item_id, title, cents, url, reason)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)""", (*self.scope, *row[1:], str(exc)))
+                            (search, channel, item_id, title, cents, url, previous_cents, reason)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (*self.scope, *row[1:], str(exc)))
                         self.db.execute("DELETE FROM outbox WHERE seq=?", (row[0],))
                         logging.warning("Alerte isolée #%d — %s", cursor.lastrowid, exc)
                         continue
@@ -83,9 +92,12 @@ class Outbox:
 
 def retry(db: sqlite3.Connection, failure_id: int) -> None:
     """Réinsérer uniquement le message choisi, sans appel réseau."""
+    extra = ", previous_cents" if all(
+        "previous_cents" in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        for table in ("outbox", "rejected")) else ""
     with db:
-        cursor = db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url)
-            SELECT search, channel, item_id, title, cents, url FROM rejected WHERE id=?""",
+        cursor = db.execute(f"""INSERT INTO outbox(search, channel, item_id, title, cents, url{extra})
+            SELECT search, channel, item_id, title, cents, url{extra} FROM rejected WHERE id=?""",
             (failure_id,))
         if not cursor.rowcount:
             raise ValueError("Échec introuvable")

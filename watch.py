@@ -57,7 +57,7 @@ def configured_jobs(args: argparse.Namespace):
             raise ValueError(f"{search.name} — URL en double")
         urls.add(source.url)
         rules = build_rules(search.max_price, search.include, search.exclude, search.brands, search.sizes)
-        jobs[search.name] = (source, rules, search.interval)
+        jobs[search.name] = (source, rules, search.interval, search.price_drops)
 
     return jobs
 
@@ -69,9 +69,9 @@ def run_many(args: argparse.Namespace) -> None:
 
     def worker(name: str) -> None:
         current_thread().name = name
-        source, rules, interval = jobs[name]
+        source, rules, interval, drops = jobs[name]
         with closing(sqlite3.connect(args.db, timeout=30)) as db:
-            monitor = Monitor(source, source.url, db)
+            monitor = Monitor(source, source.url, db, price_drops=drops)
             queue = Outbox(db, source.url, discord.channel, discord) if discord else None
             notifier = Deduplicated(db, discord.channel if discord else "console", queue or Console())
             watch(monitor, rules, notifier, interval, args.cycles,
@@ -110,7 +110,10 @@ def main() -> None:
     parser.add_argument("--max-price", metavar="EUR", help="Prix maximal inclus, hors frais (ex. 19,99)")
     for flag in ("include", "exclude", "brand", "size"):
         parser.add_argument("--" + flag, action="append", default=[], help="Filtre répétable")
+    parser.add_argument("--price-drops", action="store_true", help="Signaler les nouveaux prix les plus bas")
     args = parser.parse_args()
+    if args.price_drops and (args.config or not args.url or args.preview):
+        parser.error("--price-drops exige une URL en surveillance. En JSON utiliser price_drops.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
     try:
         if args.retry is not None or args.resume_discord:
@@ -132,9 +135,9 @@ def main() -> None:
                 jobs = configured_jobs(args)
             else:
                 rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
-                jobs = {"Recherche unique": (VintedSource(args.url), rules, None)}
+                jobs = {"Recherche unique": (VintedSource(args.url), rules, None, False)}
             failed = []
-            for name, (source, rules, _) in jobs.items():
+            for name, (source, rules, _, _) in jobs.items():
                 try:
                     preview(name, source, rules)
                 except VintedError as exc:
@@ -155,7 +158,7 @@ def main() -> None:
             rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
             source = VintedSource(args.url)
             with closing(sqlite3.connect(args.db)) as db:
-                monitor = Monitor(source, source.url, db)
+                monitor = Monitor(source, source.url, db, price_drops=args.price_drops)
                 status = Status(db, source.url, "Recherche unique")
                 if args.discord:
                     discord = discord_target()

@@ -10,6 +10,22 @@ class Listing:
     url: str | None = None
     brand: str | None = None
     size: str | None = None
+    previous_price_cents: int | None = None
+
+    @property
+    def event_id(self) -> str:
+        if self.previous_price_cents is None:
+            return self.id
+        return f"drop:{self.price_cents}:{self.id}"
+
+    @property
+    def price_change(self) -> str | None:
+        old = self.previous_price_cents
+        if not old or old <= self.price_cents:
+            return None
+        discount = 100 * (old - self.price_cents) / old
+        return (f"{old / 100:.2f} € → {self.price_cents / 100:.2f} € "
+                f"(−{discount:.1f} %)").replace(".", ",")
 
 
 class Source(Protocol):

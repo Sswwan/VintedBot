@@ -26,6 +26,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Surveiller les nouveaux identifiants | Source | modules/monitor.py |
 | Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
+| Détecter un nouveau prix minimal | Source | modules/monitor.py |
 | Filtrer par prix | Rule | modules/price.py |
 | Conserver les alertes Discord | Notifier | modules/outbox.py |
 | Alerter sur Discord | Notifier | modules/discord.py |
@@ -83,7 +84,7 @@ python3 -u watch.py 'https://www.vinted.fr/catalog?search_text=veste&order=newes
 Le premier relevé réussi initialise la référence sans alerte, même si elle
 est vide. Ensuite, seuls les identifiants jamais vus pour cette URL sont
 affichés par défaut sur la sortie standard. Les compteurs vont sur la sortie d’erreur.
-Un changement de prix ou une réapparition ne déclenche aucune alerte.
+Par défaut, un changement de prix ou une réapparition ne déclenche aucune alerte.
 
 - Pause de 60 secondes par défaut après chaque relevé. Arrêt avec Ctrl+C.
 - Pour un essai limité, ajouter `--cycles 3` (premier relevé compris).
@@ -156,7 +157,7 @@ Le prix ne comprend ni le port ni la protection acheteur. Les formats
 `19,99` et `19.99` sont équivalents. Sans cette option, aucun plafond local
 ne s'applique. Ajouter `--discord` pour filtrer avant la mise en file.
 
-Le filtre s'applique à la première détection. Modifier le plafond ne rejoue
+Par défaut, le filtre s’applique à la première détection. Modifier le plafond ne rejoue
 pas les annonces déjà vues et ne supprime pas les alertes déjà en file.
 
 ## Recherches multiples (B1)
@@ -310,3 +311,29 @@ et ne raccourcissent pas une limitation de débit.
 
 Utiliser le même `--db` que la surveillance. Sous Compose, par exemple,
 `docker compose exec bot python watch.py --db /data/vinted.sqlite3 --retry 12`.
+
+## Baisses de prix (C3)
+
+```sh
+python3 watch.py 'https://www.vinted.fr/catalog?search_text=veste' --price-drops --max-price 25
+```
+
+Ajouter `--discord` pour recevoir les baisses sur Discord. En mode fichier,
+activer `"price_drops": true` dans chaque recherche concernée. Par défaut,
+seules les nouveautés sont signalées.
+
+Le premier relevé établit une référence silencieuse. Pour une annonce
+déjà connue sans historique de prix, la première observation avec l’option
+activée fixe son prix de référence. Les nouvelles annonces restent signalées
+normalement. Chaque nouveau minimum observé est enregistré dans SQLite avant
+filtrage, même au-dessus du plafond. L’alerte affiche le minimum précédent,
+le nouveau prix et la réduction si tous les filtres sont satisfaits.
+
+Avec un plafond de 25 €, la séquence 30 → 24 → 27 → 24 € donne une seule
+alerte à 24 €. La remontée ne réinitialise pas le minimum. En mode fichier,
+une même baisse au même prix est dédupliquée par destination.
+
+Seules les annonces encore visibles ou réapparues sur la page surveillée
+peuvent être comparées. Pour suivre les articles au-dessus du budget,
+appliquer le plafond dans le bot et éviter un plafond dans l’URL Vinted.
+La prévisualisation ignore l’historique des prix.

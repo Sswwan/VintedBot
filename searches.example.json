@@ -4,6 +4,7 @@
     "url": "https://www.vinted.fr/catalog?search_text=veste&order=newest_first",
     "interval": 60,
     "max_price": 20,
+    "price_drops": false,
     "include": [
       "veste",
       "doudoune"

@@ -50,7 +50,7 @@ class Discord:
         euros, cents = divmod(item.price_cents, 100)
         embed = {
             "title": item.title[:256],
-            "description": f"{euros},{cents:02d} €",
+            "description": item.price_change or f"{euros},{cents:02d} €",
             "color": 0x007782,
         }
         if item.url:
