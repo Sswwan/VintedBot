@@ -11,11 +11,25 @@ from modules.config import load_searches
 from modules.dedup import Deduplicated
 from modules.console import Console
 from modules.discord import Discord, DiscordError
+from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
 from modules.outbox import Outbox
 from modules.price import MaxPrice
 from modules.vinted import VintedError, VintedSource
 from orchestrator import watch
+
+
+def build_rules(max_price, include, exclude, brands, sizes):
+    rules = []
+    if max_price is not None:
+        rules.append(MaxPrice.from_euros(max_price))
+    if include or exclude:
+        rules.append(Keywords(tuple(include), tuple(exclude)))
+    if brands or sizes:
+        if any(not value.strip() for value in (*brands, *sizes)):
+            raise ValueError("Marque ou taille vide")
+        rules.append(Attributes(tuple(brands), tuple(sizes)))
+    return tuple(rules)
 
 
 def run_many(args: argparse.Namespace) -> None:
@@ -32,7 +46,7 @@ def run_many(args: argparse.Namespace) -> None:
         if source.url in urls:
             raise ValueError(f"{search.name} — URL en double")
         urls.add(source.url)
-        rules = () if search.max_price is None else (MaxPrice.from_euros(search.max_price),)
+        rules = build_rules(search.max_price, search.include, search.exclude, search.brands, search.sizes)
         jobs[search.name] = (source, rules, search.interval)
 
     discord = Discord(os.environ.pop("DISCORD_WEBHOOK_URL", "")) if args.discord else None
@@ -74,14 +88,18 @@ def main() -> None:
     parser.add_argument("--db", type=Path, default=Path("vinted.sqlite3"))
     parser.add_argument("--discord", action="store_true", help="Envoyer les alertes via DISCORD_WEBHOOK_URL")
     parser.add_argument("--max-price", metavar="EUR", help="Prix maximal inclus, hors frais (ex. 19,99)")
+    for flag in ("include", "exclude", "brand", "size"):
+        parser.add_argument("--" + flag, action="append", default=[], help="Filtre répétable")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
     try:
         if args.config:
+            if args.include or args.exclude or args.brand or args.size:
+                parser.error("Définir les filtres dans le fichier de recherches")
             return run_many(args)
         if args.interval is None:
             args.interval = 60
-        rules = (MaxPrice.from_euros(args.max_price),) if args.max_price is not None else ()
+        rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
         source = VintedSource(args.url)
         with closing(sqlite3.connect(args.db)) as db:
             monitor = Monitor(source, source.url, db)

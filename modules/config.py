@@ -11,6 +11,10 @@ class Search:
     url: str
     interval: int = 60
     max_price: str | None = None
+    include: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = ()
+    brands: tuple[str, ...] = ()
+    sizes: tuple[str, ...] = ()
 
 
 def load_searches(path: Path) -> list[Search]:
@@ -20,7 +24,7 @@ def load_searches(path: Path) -> list[Search]:
     result = []
     names = set()
     for i, row in enumerate(data, 1):
-        if not isinstance(row, dict) or row.keys() - {"name", "url", "interval", "max_price"}:
+        if not isinstance(row, dict) or row.keys() - Search.__annotations__.keys():
             raise ValueError(f"Recherche {i} invalide ou champ inconnu")
         name, url = row.get("name"), row.get("url")
         if not isinstance(name, str) or not name.strip() or name.strip().casefold() in names:
@@ -32,5 +36,11 @@ def load_searches(path: Path) -> list[Search]:
         if not isinstance(url, str) or not url or any(c.isspace() for c in url):
             raise ValueError(f"{name} — URL invalide")
         price = row.get("max_price")
-        result.append(Search(name.strip(), url, interval, None if price is None else str(price)))
+        filters = {}
+        for key in ("include", "exclude", "brands", "sizes"):
+            values = row.get(key, [])
+            if not isinstance(values, list) or any(not isinstance(x, str) or not x.strip() for x in values):
+                raise ValueError(f"{name} — {key} doit être une liste de textes non vides")
+            filters[key] = tuple(x.strip() for x in values)
+        result.append(Search(name.strip(), url, interval, None if price is None else str(price), **filters))
     return result

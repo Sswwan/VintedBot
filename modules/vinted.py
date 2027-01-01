@@ -75,6 +75,22 @@ def _item_url(value: object, item_id: str) -> str | None:
     return "https://www.vinted.fr" + parts.path
 
 
+def _attributes(product: dict) -> tuple[str | None, str | None]:
+    box = product.get("itemBox")
+    label = box.get("accessibilityLabel") if isinstance(box, dict) else None
+    if not isinstance(label, str):
+        return None, None
+    # Retirer le titre libre avant de chercher les libellés de Vinted.
+    details = label.removeprefix(product["title"])
+    fields = {}
+    for key, value in re.findall(r"(?:^|,\s*)(marque|taille|brand|size)\s*:\s*(.*?)(?=,\s+|$)",
+                                 details, re.I):
+        clean = " ".join(value.split())
+        if clean and clean != "$undefined":
+            fields[key.casefold()] = clean
+    return fields.get("marque") or fields.get("brand"), fields.get("taille") or fields.get("size")
+
+
 def _listing(product: dict) -> Listing:
     price = product["price"]
     amount = str(price["amount"])
@@ -86,7 +102,8 @@ def _listing(product: dict) -> Listing:
     if not item_id.isdecimal() or not isinstance(title, str) or not title.strip():
         raise VintedError("Identifiant ou titre invalide")
     cents = int(euros) * 100 + int(fraction.ljust(2, "0"))
-    return Listing(item_id, title, cents, _item_url(product.get("url"), item_id))
+    return Listing(item_id, title, cents, _item_url(product.get("url"), item_id),
+                   *_attributes(product))
 
 
 def parse_catalog(html: str) -> list[Listing]:

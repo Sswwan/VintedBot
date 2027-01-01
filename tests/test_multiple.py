@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from contracts import Listing, TemporarySourceError
 from modules.vinted import VintedError
@@ -35,7 +35,7 @@ class MultipleTest(TestCase):
     @patch("watch.VintedSource.fetch")
     def test_validate_before_network(self, fetch):
         for change in (dict(url=A+"#fragment"), dict(name="a"), dict(interval=True),
-                       dict(max_price=-1), dict(url="https://example.org"), dict(typo=1)):
+                       dict(max_price=-1), dict(url="https://example.org"), dict(typo=1), dict(sizes=[42]), dict(include="a"), dict(brands=[" "])):
             self.rows[1] = dict(name="B", url=B)
             self.rows[1].update(change)
             self.save()
@@ -97,3 +97,16 @@ class MultipleTest(TestCase):
         send.assert_called_once_with(LOW)
         with sqlite3.connect(self.args.db) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM seen").fetchone(), (2,))
+
+    @patch("watch.Console.send")
+    @patch("watch.VintedSource.fetch", autospec=True)
+    def test_filters_per_search(self, fetch, send):
+        self.rows[0].update(include=["sac"], exclude=["lot"], brands=["Nike"], sizes=["M"])
+        self.rows[1].update(include=["veste"])
+        self.save()
+        fetch.return_value = []
+        run_many(self.args)
+        bag = Listing("10", "Sac", 1000, brand="NIKE", size="m")
+        fetch.return_value = [LOW, HIGH, bag]
+        run_many(self.args)
+        self.assertCountEqual(send.call_args_list, [call(bag), call(HIGH)])

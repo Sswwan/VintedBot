@@ -8,6 +8,8 @@ class Listing:
     title: str
     price_cents: int
     url: str | None = None
+    brand: str | None = None
+    size: str | None = None
 
 
 class Source(Protocol):

@@ -18,6 +18,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
+| Filtrer le titre, la marque et la taille | Rule | modules/filters.py |
 | Charger des recherches nommées | Search | modules/config.py |
 | Dédupliquer les alertes entre recherches | Notifier | modules/dedup.py |
 | Surveiller les nouveaux identifiants | Source | modules/monitor.py |
@@ -192,3 +193,27 @@ recherche peut donc signaler une annonce rejetée par le premier filtre.
 La réservation survit au redémarrage. Si une alerte est encore en attente,
 conserver sa recherche d’origine dans le fichier pour permettre sa livraison.
 Les alertes de l’ancien mode mono-URL ne sont pas importées dans ce registre.
+
+## Filtres facultatifs (B2)
+
+```sh
+python3 watch.py 'https://www.vinted.fr/catalog?search_text=veste' --include veste --include doudoune --exclude lot --brand Nike --size M --size L --max-price 25
+```
+
+En mode fichier, ajouter les listes à chaque recherche comme dans
+[searches.example.json](searches.example.json). Les quatre champs sont
+facultatifs. Une liste vide désactive le filtre correspondant.
+
+| JSON | Option répétable | Condition |
+|---|---|---|
+| include | --include | Le titre contient au moins un mot ou groupe de mots indiqué. |
+| exclude | --exclude | Toute correspondance dans le titre est éliminatoire, même en cas d’inclusion. |
+| brands | --brand | La marque correspond à une des valeurs. |
+| sizes | --size | La taille correspond à un libellé complet, par exemple "L" ou "EU 32". |
+
+Les critères se cumulent avec le plafond avant déduplication et envoi.
+La casse est ignorée et les accents sont conservés. Dans les titres, la
+ponctuation sépare les mots. « Air Max » reconnaît « Air-Max », « air »
+ne reconnaît pas « paire ». Les tailles numériques sont aussi des chaînes.
+Une marque ou taille absente du libellé Vinted échoue seulement si ce
+critère est actif. Les règles s’appliquent aux nouvelles détections.

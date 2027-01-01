@@ -1,4 +1,28 @@
 [
-  {"name": "Vestes", "url": "https://www.vinted.fr/catalog?search_text=veste&order=newest_first", "interval": 60, "max_price": 20},
-  {"name": "Sacs", "url": "https://www.vinted.fr/catalog?search_text=sac&order=newest_first", "interval": 120}
+  {
+    "name": "Vestes",
+    "url": "https://www.vinted.fr/catalog?search_text=veste&order=newest_first",
+    "interval": 60,
+    "max_price": 20,
+    "include": [
+      "veste",
+      "doudoune"
+    ],
+    "exclude": [
+      "lot"
+    ],
+    "brands": [
+      "Nike",
+      "Adidas"
+    ],
+    "sizes": [
+      "M",
+      "L"
+    ]
+  },
+  {
+    "name": "Sacs",
+    "url": "https://www.vinted.fr/catalog?search_text=sac&order=newest_first",
+    "interval": 120
+  }
 ]
