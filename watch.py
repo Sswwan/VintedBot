@@ -4,7 +4,7 @@ import os
 import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from threading import Event, current_thread
+from threading import Event, Thread, current_thread
 from contextlib import closing
 from pathlib import Path
 
@@ -13,11 +13,12 @@ from modules.dedup import Deduplicated
 from modules.console import Console
 from modules.dashboard import serve
 from modules.discord import Discord, DiscordError
+from modules.editor import Editor
 from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
 from modules.outbox import Outbox, resume, retry
 from modules.status import Status, exclusive, report
-from modules.preview import preview
+from modules.preview import describe, preview
 from modules.price import MaxPrice
 from modules.vinted import VintedError, VintedSource
 from orchestrator import watch
@@ -50,34 +51,91 @@ def configured_jobs(args: argparse.Namespace):
         raise ValueError("Nombre de cycles positif requis")
     if not getattr(args, "preview", False) and str(args.db) == ":memory:":
         raise ValueError("Base SQLite sur disque requise pour partager l’historique")
-    jobs = {}
-    urls = set()
-    for search in load_searches(args.config):
-        source = VintedSource(search.url)
-        if source.url in urls:
-            raise ValueError(f"{search.name} — URL en double")
-        urls.add(source.url)
-        rules = build_rules(search.max_price, search.include, search.exclude, search.brands, search.sizes)
-        jobs[search.name] = (source, rules, search.interval, search.price_drops)
+    return {entry.name: job for entry, job in validated(args.config) if not entry.paused}
 
+
+def validated(path):
+    jobs = []
+    urls = set()
+    for entry in load_searches(path):
+        source = VintedSource(entry.url)
+        if source.url in urls:
+            raise ValueError(f"{entry.name} — URL en double")
+        urls.add(source.url)
+        rules = build_rules(entry.max_price, entry.include, entry.exclude, entry.brands, entry.sizes)
+        jobs.append((entry, (source, rules, entry.interval, entry.price_drops)))
     return jobs
+
+
+def run_job(args, name, job, discord, stop):
+    current_thread().name = name
+    source, rules, interval, drops = job
+    with closing(sqlite3.connect(args.db, timeout=30)) as db:
+        monitor = Monitor(source, source.url, db, price_drops=drops)
+        queue = Outbox(db, source.url, discord.channel, discord, search_name=name) if discord else None
+        notifier = Deduplicated(db, discord.channel if discord else "console", queue or Console())
+        watch(monitor, rules, notifier, interval, args.cycles,
+              flush=queue.flush if queue else None, wait=stop.wait,
+              status=Status(db, source.url, name))
+
+
+def manage(args):
+    config = args.manage
+    if config.resolve() == args.db.resolve() or str(args.db) == ":memory:":
+        raise ValueError("Utiliser deux fichiers distincts pour la configuration et la base")
+    jobs = validated(config) if config.exists() else []
+    discord = discord_target() if args.discord else None
+    active = {}
+
+    def worker(entry, job, stop):
+        try:
+            run_job(args, entry.name, job, discord, stop)
+        except (VintedError, sqlite3.Error, ValueError) as exc:
+            logging.error("Recherche %s arrêtée — %s", entry.name, exc)
+
+    def apply(entries):
+        wanted = {entry for entry, job in entries if not entry.paused}
+        for entry in set(active) - wanted:
+            stop, thread = active.pop(entry)
+            stop.set()
+            thread.join()
+        for entry, job in entries:
+            if entry.paused:
+                with closing(sqlite3.connect(args.db, timeout=30)) as db:
+                    Status(db, job[0].url, entry.name)("pause")
+            elif entry not in active:
+                stop = Event()
+                thread = Thread(target=worker, args=(entry, job, stop))
+                thread.start()
+                active[entry] = (stop, thread)
+
+    def test(entries, index):
+        entry, (source, rules, _, _) = entries[index]
+        return describe(entry.name, source, rules)
+
+    editor = Editor(config, validated, apply, test)
+    with exclusive(args.db):
+        try:
+            apply(jobs)
+            serve(args.db, args.port, editor)
+        finally:
+            with editor.lock:
+                for stop, thread in active.values():
+                    stop.set()
+                for stop, thread in active.values():
+                    thread.join()
 
 
 def run_many(args: argparse.Namespace) -> None:
     jobs = configured_jobs(args)
+    if not jobs:
+        logging.info("Toutes les recherches sont en pause")
+        return
     discord = discord_target() if args.discord else None
     stop = Event()
 
-    def worker(name: str) -> None:
-        current_thread().name = name
-        source, rules, interval, drops = jobs[name]
-        with closing(sqlite3.connect(args.db, timeout=30)) as db:
-            monitor = Monitor(source, source.url, db, price_drops=drops)
-            queue = Outbox(db, source.url, discord.channel, discord, search_name=name) if discord else None
-            notifier = Deduplicated(db, discord.channel if discord else "console", queue or Console())
-            watch(monitor, rules, notifier, interval, args.cycles,
-                  flush=queue.flush if queue else None, wait=stop.wait,
-                  status=Status(db, source.url, name))
+    def worker(name):
+        run_job(args, name, jobs[name], discord, stop)
 
     failed = []
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
@@ -101,6 +159,7 @@ def main() -> None:
     inputs.add_argument("url", nargs="?")
     inputs.add_argument("--retry", type=int, metavar="ID", help="Remettre une alerte isolée en file")
     inputs.add_argument("--resume-discord", action="store_true", help="Réactiver le webhook configuré")
+    inputs.add_argument("--manage", type=Path, metavar="JSON", help="Gérer et surveiller les recherches locales")
     inputs.add_argument("--dashboard", action="store_true", help="Tableau local en lecture seule")
     parser.add_argument("--port", type=int, default=8765)
     inputs.add_argument("--status", action="store_true", help="Afficher le dernier état local")
@@ -115,6 +174,16 @@ def main() -> None:
         parser.add_argument("--" + flag, action="append", default=[], help="Filtre répétable")
     parser.add_argument("--price-drops", action="store_true", help="Signaler les nouveaux prix les plus bas")
     args = parser.parse_args()
+    if args.manage:
+        if (args.cycles is not None or args.interval is not None or args.preview or args.price_drops
+                or args.max_price is not None or args.include or args.exclude or args.brand or args.size):
+            parser.error("Définir les options dans les formulaires de gestion")
+        try:
+            return manage(args)
+        except KeyboardInterrupt:
+            return
+        except (OSError, sqlite3.Error, ValueError, DiscordError) as exc:
+            parser.error(str(exc))
     if args.dashboard:
         if args.preview or args.discord:
             parser.error("Le tableau est en lecture seule")

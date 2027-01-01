@@ -16,6 +16,7 @@ class Search:
     brands: tuple[str, ...] = ()
     sizes: tuple[str, ...] = ()
     price_drops: bool = False
+    paused: bool = False
 
 
 def load_searches(path: Path) -> list[Search]:
@@ -40,7 +41,10 @@ def load_searches(path: Path) -> list[Search]:
         drops = row.get("price_drops", False)
         if not isinstance(drops, bool):
             raise ValueError(f"{name} — price_drops doit être un booléen")
-        filters = {"price_drops": drops}
+        paused = row.get("paused", False)
+        if not isinstance(paused, bool):
+            raise ValueError(f"{name} — paused doit être un booléen")
+        filters = {"price_drops": drops, "paused": paused}
         for key in ("include", "exclude", "brands", "sizes"):
             values = row.get(key, [])
             if not isinstance(values, list) or any(not isinstance(x, str) or not x.strip() for x in values):

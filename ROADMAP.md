@@ -1,6 +1,6 @@
 # VintedBot · Feuille de route
 
-**Prochain développement recommandé — D2, gestion des recherches depuis le tableau.**
+**Priorité — finaliser les validations V1, V2 et V3.**
 
 **État de la version** — Les modules A1 à B3 sont codés. Sur la [révision B3](https://github.com/Sswwan/VintedBot/commit/e1791c69cb02a1688a2ba68199e190ac77a2edac), les 47 tests automatisés passent et la configuration Docker Compose est valide. La validation en exploitation reste ouverte.
 
@@ -29,7 +29,7 @@ Pour chaque validation, consigner la révision, la durée, les résultats et les
 
 ## 3. Fonctionnalités proposées
 
-L’ordre ci-dessous est une recommandation. C1 à C4 sont livrés. D1 est livré et D2 reste à développer.
+L’ordre ci-dessous est une recommandation. C1 à C4 sont livrés. D1 et D2 sont livrés.
 
 | Priorité | Tâche et dépendances | Critère de validation |
 |---|---|---|
@@ -38,7 +38,7 @@ L’ordre ci-dessous est une recommandation. C1 à C4 sont livrés. D1 est livr�
 | ✅ | **C3 · Alertes de baisse de prix** · A5, B1.3 | Sur option, suivre aussi les articles vus au-dessus du plafond. Pour 30 € → 24 € → 24 € avec un plafond de 25 €, envoyer une seule alerte avec ancien et nouveau prix, même après redémarrage. Conserver le mode actuel par défaut. |
 | ✅ | **C4 · Cartes Discord enrichies** · A2, A3, A4, B2 | Ajouter photo, marque, taille et nom de recherche. Vérifier le rendu sans photo et la conservation des champs après reprise de la file, y compris pour les anciennes alertes. |
 | ✅ | **D1 · Tableau de bord local** · B3.1, C2 | Afficher en lecture seule le dernier succès, les recherches en retard et les files bloquées. Vérifier qu’aucun secret n’est affiché et que le tableau reste local par défaut. |
-| 6 | **D2 · Gestion des recherches** · C1, D1 | Créer, tester, suspendre et modifier une recherche depuis le tableau. Une configuration invalide conserve la version active. Renommer une recherche ne réinitialise pas son historique. |
+| ✅ | **D2 · Gestion des recherches** · C1, D1 | Créer, tester, suspendre et modifier une recherche depuis le tableau. Une configuration invalide conserve la version active. Renommer une recherche ne réinitialise pas son historique. |
 
 ## 4. C1 livré · Prévisualisation
 
@@ -49,6 +49,7 @@ L’ordre ci-dessous est une recommandation. C1 à C4 sont livrés. D1 est livr�
 **C3 livré** — [Suivi des baisses](README.md#baisses-de-prix-c3). 60 tests passent. Baisses simulées avec reprise SQLite, filtres, recherches multiples et envoi Discord simulé.
 **C4 livré** — [Cartes Discord](README.md#cartes-discord-enrichies-c4). 64 tests passent. 96 URL de photo extraites sur 96 annonces en ligne, une image téléchargée. Envoi simulé et migration SQLite testés. Le rendu en salon reste à vérifier en V1.
 **D1 livré** — [Tableau local](README.md#tableau-de-bord-local-d1). 68 tests passent. Affichage Chromium vérifié à 375 et 1 250 pixels, avec deux recherches enregistrées. Les incidents et les secrets ont été testés sur des données fictives.
+**D2 livré** — [Gestion locale](README.md#gestion-locale-des-recherches-d2). Formulaires testés dans Chromium avec une prévisualisation Vinted réelle. Conservation de l’historique et refus des saisies invalides vérifiés par tests automatisés.
 ## 5. Règles de livraison
 
 

@@ -19,6 +19,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
 | Filtrer le titre, la marque et la taille | Rule | modules/filters.py |
+| Gérer les recherches | Editor | modules/editor.py |
 | Tableau local en lecture seule | snapshot | modules/dashboard.py et modules/dashboard.html |
 | État local et verrou de processus | Status | modules/status.py |
 | Prévisualiser les filtres | DiagnosticRule | modules/preview.py |
@@ -375,3 +376,37 @@ Les états historiques ne garantissent pas que le bot tourne actuellement.
 
 Le serveur est indépendant de la surveillance. Ctrl+C dans son terminal
 ferme uniquement le tableau. Docker Compose ne publie aucun port par défaut.
+
+## Gestion locale des recherches (D2)
+
+Arrêter la surveillance qui utilise la même base avant de lancer ce mode.
+Il regroupe la surveillance et le tableau dans un seul processus.
+
+```sh
+python3 watch.py --manage searches.json
+```
+
+Ouvrir http://127.0.0.1:8765/gestion. Ajouter `--discord` au lancement pour
+activer les envois, sinon les notifications vont dans le terminal. Les
+recherches existantes non suspendues démarrent immédiatement. Si le fichier
+n’existe pas, le premier enregistrement le crée.
+
+1. Ouvrir **Nouvelle recherche** ou **Modifier**. Saisir une valeur par ligne
+   pour les mots-clés, marques et tailles.
+2. **Tester les filtres** lit une page Vinted sans enregistrer le brouillon
+   ni envoyer ses résultats. La surveillance active continue.
+3. **Enregistrer** valide toutes les recherches et remplace le JSON de façon
+   atomique. Une saisie incorrecte ou une version périmée est refusée.
+4. **Suspendre** laisse le relevé en cours se terminer et conserve la file.
+   **Reprendre** réactive la recherche. La pause persiste avec `"paused": true`.
+
+Renommer conserve l’historique lié à l’URL. Changer d’URL utilise un historique
+distinct et laisse les éventuelles alertes de l’ancienne URL dans sa file.
+Pendant la gestion, modifier le fichier uniquement via le tableau. Le mode
+`--config` classique lit les pauses au démarrage sans rechargement à chaud.
+
+Le serveur reste sur la boucle locale. Il contrôle l’origine et le jeton des
+formulaires, sans authentification par utilisateur. Réserver ce mode à une
+machine de confiance. Ne pas exposer le port publiquement. Le fichier et son
+dossier doivent être accessibles en écriture. Le montage Compose par défaut
+est en lecture seule. Ctrl+C arrête le tableau et les recherches de ce mode.

@@ -2,6 +2,12 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="15"><title>Surveillance · VintedBot</title>
 <style>
+.job{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px 0;border-top:1px solid #dce5e5;overflow-wrap:anywhere}
+details{padding:14px 24px}summary{cursor:pointer;color:#006b68;font-weight:650}summary::marker{font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0;align-items:center}
+.wide{grid-column:1/-1}label{font-weight:550;font-size:14px}input:not([type=checkbox]),textarea,button{font:inherit;border:1px solid #c2d5d6;border-radius:8px;padding:10px;color:#153b40;background:white}
+input:not([type=checkbox]),textarea{width:100%;margin-top:5px;font-weight:400}button{cursor:pointer;font-size:14px;font-weight:600}button:hover{background:#d9f4ed}.save,.save:hover{background:#006b68;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf6f5;padding:14px;font:14px/1.6 system-ui}
+@media(max-width:550px){.grid{grid-template-columns:1fr}details,.job{padding-inline:14px}button{margin:3px 0}}
 *{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:#152f34;font:15px/1.5 system-ui,sans-serif}
 header{background:#10383d;color:white}header div,main{max-width:1180px;padding:0 5%;margin:auto}
 header div,nav,.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
