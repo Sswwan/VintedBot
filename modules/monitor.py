@@ -1,0 +1,39 @@
+"""Source incrémentale. Consommer entièrement chaque relevé avant le suivant."""
+import logging
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import Iterator
+
+from contracts import Listing, Source
+
+
+class Monitor:
+    def __init__(self, source: Source, key: str, database: Path):
+        self.source = source
+        self.key = key
+        self.database = database
+
+    def fetch(self) -> Iterator[Listing]:
+        # Terminer la lecture réseau avant de modifier l'historique.
+        items = list(self.source.fetch())
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS searches (name TEXT PRIMARY KEY)")
+            db.execute("CREATE TABLE IF NOT EXISTS seen (name TEXT, id TEXT, PRIMARY KEY(name,id))")
+            with db:
+                initial = db.execute("INSERT OR IGNORE INTO searches VALUES (?)",
+                                     (self.key,)).rowcount == 1
+                if initial:
+                    db.executemany("INSERT OR IGNORE INTO seen VALUES (?,?)",
+                                   ((self.key, item.id) for item in items))
+            count = 0
+            if not initial:
+                for item in items:
+                    # Valider après traitement pour pouvoir reprendre après un échec.
+                    with db:
+                        if db.execute("INSERT OR IGNORE INTO seen VALUES (?,?)",
+                                      (self.key, item.id)).rowcount:
+                            yield item
+                            count += 1
+            logging.info("%s : %d annonces lues, %d nouvelles",
+                         "Référence" if initial else "Relevé", len(items), count)

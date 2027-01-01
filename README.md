@@ -16,6 +16,7 @@ le cycle. Aucun historique ne persiste entre deux appels.
 
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
+| Surveiller les nouveaux identifiants | Source | modules/monitor.py |
 | Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
 | Filtrer par prix | Rule | modules/price.py |
@@ -57,3 +58,28 @@ ou un format non reconnu déclenche VintedError sans nouvelle tentative.
 La lecture dépend des données Next.js intégrées au HTML public. Pour tester
 hors ligne, utiliser le HTML source UTF-8 d’une page de résultats contenant
 ces données. Ne pas publier de page enregistrée avec des données personnelles.
+
+## Surveillance
+
+Après installation de Playwright, lancer depuis la racine du projet.
+
+```sh
+python3 -u watch.py 'https://www.vinted.fr/catalog?search_text=veste&order=newest_first' --interval 60
+```
+
+Le premier relevé réussi initialise la référence sans alerte, même si elle
+est vide. Ensuite, seuls les identifiants jamais vus pour cette URL sont
+affichés sur la sortie standard. Les compteurs vont sur la sortie d’erreur.
+Un changement de prix ou une réapparition ne déclenche aucune alerte.
+
+- Pause de 60 secondes par défaut après chaque relevé. Arrêt avec Ctrl+C.
+- Pour un essai limité, ajouter `--cycles 3` (premier relevé compris).
+- `--db vinted.sqlite3` désigne le fichier local par défaut. Réutiliser le
+  même fichier et la même URL sans fragment pour reprendre après redémarrage.
+  Les URL et identifiants restent dans le fichier sans expiration.
+- Une erreur interrompt la boucle. Relancer avec la même base pour reprendre.
+  Une alerte interrompue entre l’envoi et la validation SQLite peut être répétée.
+
+Seule la page demandée est surveillée. Privilégier la première page triée
+par date décroissante. Une annonce apparue puis disparue entre deux relevés
+peut être manquée. Une ancienne annonce jamais observée peut être signalée.
