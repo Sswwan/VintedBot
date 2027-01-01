@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!contracts.py
+!orchestrator.py
+!watch.py
+!modules/
+modules/__pycache__/

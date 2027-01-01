@@ -15,6 +15,9 @@ class Outbox:
             item_id TEXT NOT NULL, title TEXT NOT NULL, cents INTEGER NOT NULL, url TEXT,
             UNIQUE(search, channel, item_id))""")
 
+        db.execute("""CREATE TABLE IF NOT EXISTS blocked (
+            search TEXT, channel TEXT, PRIMARY KEY(search, channel))""")
+
     def send(self, item: Listing) -> None:
         # Même transaction que l'identifiant vu. Le moniteur valide les deux.
         self.db.execute("""INSERT INTO outbox(search, channel, item_id, title, cents, url)
@@ -28,10 +31,14 @@ class Outbox:
             row = self.db.execute("""SELECT seq, item_id, title, cents, url FROM outbox
                 WHERE search=? AND channel=? ORDER BY seq LIMIT 1""", self.scope).fetchone()
             if row is None:
+                with self.db:
+                    self.db.execute("DELETE FROM blocked WHERE search=? AND channel=?", self.scope)
                 return
             try:
                 self.target.send(Listing(*row[1:]))
             except DeliveryError as exc:
+                with self.db:
+                    self.db.execute("INSERT OR IGNORE INTO blocked VALUES (?,?)", self.scope)
                 logging.warning("%s — alertes conservées pour le prochain relevé", exc)
                 return
             with self.db:

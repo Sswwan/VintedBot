@@ -1,0 +1,32 @@
+services:
+  bot:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_signal: SIGINT
+    stop_grace_period: 60s
+    shm_size: 1gb
+    command: ["--config", "/app/searches.json", "--db", "/data/vinted.sqlite3", "--discord"]
+    environment:
+      DISCORD_WEBHOOK_FILE: /run/secrets/webhook
+      PAUSE_ON_ERROR: "1"
+    secrets:
+      - webhook
+    volumes:
+      - state:/data
+      - type: bind
+        source: ./searches.json
+        target: /app/searches.json
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  state:
+secrets:
+  webhook:
+    file: ./webhook.txt

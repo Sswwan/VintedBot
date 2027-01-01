@@ -5,3 +5,4 @@ __pycache__/
 *.html
 *.sqlite3*
 searches.json
+webhook.txt

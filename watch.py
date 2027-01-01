@@ -2,6 +2,7 @@ import argparse
 import logging
 import os
 import sqlite3
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Event, current_thread
 from contextlib import closing
@@ -14,9 +15,17 @@ from modules.discord import Discord, DiscordError
 from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
 from modules.outbox import Outbox
+from modules.status import Status, exclusive, report
 from modules.price import MaxPrice
 from modules.vinted import VintedError, VintedSource
 from orchestrator import watch
+
+
+def discord_target():
+    secret = os.environ.pop("DISCORD_WEBHOOK_URL", "")
+    if not secret and os.environ.get("DISCORD_WEBHOOK_FILE"):
+        secret = Path(os.environ["DISCORD_WEBHOOK_FILE"]).read_text(encoding="utf-8")
+    return Discord(secret)
 
 
 def build_rules(max_price, include, exclude, brands, sizes):
@@ -49,7 +58,7 @@ def run_many(args: argparse.Namespace) -> None:
         rules = build_rules(search.max_price, search.include, search.exclude, search.brands, search.sizes)
         jobs[search.name] = (source, rules, search.interval)
 
-    discord = Discord(os.environ.pop("DISCORD_WEBHOOK_URL", "")) if args.discord else None
+    discord = discord_target() if args.discord else None
     stop = Event()
 
     def worker(name: str) -> None:
@@ -60,7 +69,8 @@ def run_many(args: argparse.Namespace) -> None:
             queue = Outbox(db, source.url, discord.channel, discord) if discord else None
             notifier = Deduplicated(db, discord.channel if discord else "console", queue or Console())
             watch(monitor, rules, notifier, interval, args.cycles,
-                  flush=queue.flush if queue else None, wait=stop.wait)
+                  flush=queue.flush if queue else None, wait=stop.wait,
+                  status=Status(db, source.url, name))
 
     failed = []
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
@@ -82,6 +92,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Surveiller une recherche Vinted")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("url", nargs="?")
+    inputs.add_argument("--status", action="store_true", help="Afficher le dernier état local")
     inputs.add_argument("--config", type=Path, help="Fichier JSON de recherches")
     parser.add_argument("--interval", type=int, help="Pause en secondes (60 par défaut)")
     parser.add_argument("--cycles", type=int, help="Nombre de relevés, référence comprise")
@@ -93,22 +104,26 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
     try:
-        if args.config:
-            if args.include or args.exclude or args.brand or args.size:
-                parser.error("Définir les filtres dans le fichier de recherches")
-            return run_many(args)
-        if args.interval is None:
-            args.interval = 60
-        rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
-        source = VintedSource(args.url)
-        with closing(sqlite3.connect(args.db)) as db:
-            monitor = Monitor(source, source.url, db)
-            if args.discord:
-                discord = Discord(os.environ.pop("DISCORD_WEBHOOK_URL", ""))
-                queue = Outbox(db, source.url, discord.channel, discord)
-                watch(monitor, rules, queue, args.interval, args.cycles, flush=queue.flush)
-            else:
-                watch(monitor, rules, Console(), args.interval, args.cycles)
+        if args.status:
+            return report(args.db)
+        with exclusive(args.db):
+            if args.config:
+                if args.include or args.exclude or args.brand or args.size:
+                    parser.error("Définir les filtres dans le fichier de recherches")
+                return run_many(args)
+            if args.interval is None:
+                args.interval = 60
+            rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
+            source = VintedSource(args.url)
+            with closing(sqlite3.connect(args.db)) as db:
+                monitor = Monitor(source, source.url, db)
+                status = Status(db, source.url, "Recherche unique")
+                if args.discord:
+                    discord = discord_target()
+                    queue = Outbox(db, source.url, discord.channel, discord)
+                    watch(monitor, rules, queue, args.interval, args.cycles, flush=queue.flush, status=status)
+                else:
+                    watch(monitor, rules, Console(), args.interval, args.cycles, status=status)
     except KeyboardInterrupt:
         logging.info("Surveillance arrêtée")
     except (OSError, DiscordError, VintedError, ValueError, sqlite3.Error) as exc:
@@ -116,4 +131,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as exc:
+        # Docker doit pouvoir redémarrer après un crash sans boucler sur un 403.
+        if exc.code != 2 or os.environ.get("PAUSE_ON_ERROR") != "1" or "--status" in sys.argv:
+            raise
+        logging.error("Service suspendu. Corriger la cause et redémarrer le service.")
+        try:
+            Event().wait()
+        except KeyboardInterrupt:
+            pass

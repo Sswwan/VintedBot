@@ -19,6 +19,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
 | Filtrer le titre, la marque et la taille | Rule | modules/filters.py |
+| État local et verrou de processus | Status | modules/status.py |
 | Charger des recherches nommées | Search | modules/config.py |
 | Dédupliquer les alertes entre recherches | Notifier | modules/dedup.py |
 | Surveiller les nouveaux identifiants | Source | modules/monitor.py |
@@ -217,3 +218,50 @@ ponctuation sépare les mots. « Air Max » reconnaît « Air-Max », « air »
 ne reconnaît pas « paire ». Les tailles numériques sont aussi des chaînes.
 Une marque ou taille absente du libellé Vinted échoue seulement si ce
 critère est actif. Les règles s’appliquent aux nouvelles détections.
+
+## Suivi et hébergement (B3)
+
+`python3 watch.py --status --db vinted.sqlite3` lit le dernier état enregistré
+sans ouvrir Chromium ni contacter Discord. Pour chaque recherche, contrôler
+le dernier succès, la prochaine tentative prévue en UTC et le nombre
+d’alertes en attente, tous webhooks confondus. En mode URL seule, le nom
+affiché est « Recherche unique ». Préférer les recherches nommées.
+
+« FILE BLOQUÉE » indique un envoi refusé ou non confirmé. Vérifier le salon
+et le webhook. Le signal disparaît après vidage de la file concernée.
+Un instantané peut être ancien, notamment après un arrêt brutal ou le retrait
+d’une recherche. Vérifier aussi le processus et les journaux.
+
+### Docker Compose sur un hôte Linux
+
+Prérequis : Docker Engine avec démarrage au boot et Compose v2.
+Utiliser un dossier privé. Préparer `searches.json` à partir de l’exemple
+et enregistrer uniquement l’URL du webhook dans `webhook.txt`. Sous Linux,
+le fichier monté doit être lisible par l’utilisateur pwuser du conteneur.
+Ne jamais le publier. Les deux fichiers sont exclus de Git et de l’image.
+
+```bash
+docker compose build
+docker compose up -d
+docker compose ps
+docker compose logs --tail 50 bot
+docker compose exec bot python watch.py --status --db /data/vinted.sqlite3
+```
+
+Le volume local `state` conserve SQLite et son verrou. Une nouvelle
+installation démarre avec un historique vide. Conserver le même projet
+Compose et le même volume. Éviter `docker compose down -v`, qui supprime
+les données. Le pilote local limite les journaux à trois fichiers de 5 Mo.
+Un seul processus de surveillance peut ouvrir la même base à la fois.
+
+Docker redémarre le service après un arrêt imprévu ou un redémarrage de
+l’hôte, sauf arrêt manuel. Quand la commande s’arrête avec le code 2
+(configuration invalide ou toutes les recherches suspendues), le conteneur
+reste en pause pour éviter une boucle de requêtes. Après correction,
+relancer avec `docker compose up -d --force-recreate`. Pour arrêter
+volontairement le service, utiliser `docker compose stop`.
+
+Pour valider sur l’hôte cible, noter le dernier succès et le nombre
+d’alertes en attente, puis comparer ces valeurs après un redémarrage
+planifié de l’hôte. Vérifier qu’un seul bot tourne et que l’historique
+est repris. Terminer les contrôles V1 et V2 de la feuille de route.
