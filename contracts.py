@@ -34,3 +34,7 @@ class TemporarySourceError(RuntimeError):
 
 class DeliveryError(RuntimeError):
     """Le canal n'a pas confirmé la livraison."""
+
+
+class DiagnosticRule(Rule, Protocol):
+    def reasons(self, item: Listing) -> tuple[str, ...]: ...

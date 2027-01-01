@@ -9,7 +9,12 @@ class MaxPrice:
     limit_cents: int
 
     def accepts(self, item: Listing) -> bool:
-        return item.price_cents <= self.limit_cents
+        return not self.reasons(item)
+
+    def reasons(self, item: Listing) -> tuple[str, ...]:
+        if item.price_cents > self.limit_cents:
+            return (f"Prix supérieur à {self.limit_cents / 100:.2f} €",)
+        return ()
 
     @classmethod
     def from_euros(cls, value: str) -> "MaxPrice":

@@ -24,10 +24,16 @@ class Keywords:
             raise ValueError("Un mot-clé doit contenir au moins une lettre ou un chiffre")
 
     def accepts(self, item: Listing) -> bool:
+        return not self.reasons(item)
+
+    def reasons(self, item: Listing) -> tuple[str, ...]:
         title = _words(item.title)
-        if any(_words(term) in title for term in self.exclude):
-            return False
-        return not self.include or any(_words(term) in title for term in self.include)
+        for term in self.exclude:
+            if _words(term) in title:
+                return (f"Terme exclu « {term} »",)
+        if self.include and not any(_words(term) in title for term in self.include):
+            return ("Aucun mot-clé demandé",)
+        return ()
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,14 @@ class Attributes:
     sizes: tuple[str, ...] = ()
 
     def accepts(self, item: Listing) -> bool:
-        for value, options in ((item.brand, self.brands), (item.size, self.sizes)):
-            if options and (not value or not any(_normalize(value) == _normalize(x) for x in options)):
-                return False
-        return True
+        return not self.reasons(item)
+
+    def reasons(self, item: Listing) -> tuple[str, ...]:
+        errors = []
+        for field, value, options in (("Marque", item.brand, self.brands),
+                                      ("Taille", item.size, self.sizes)):
+            if options and not value:
+                errors.append(f"{field} manquante")
+            elif options and not any(_normalize(value) == _normalize(x) for x in options):
+                errors.append(f"{field} non retenue")
+        return tuple(errors)

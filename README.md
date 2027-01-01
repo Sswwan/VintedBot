@@ -20,6 +20,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 |---|---|---|
 | Filtrer le titre, la marque et la taille | Rule | modules/filters.py |
 | État local et verrou de processus | Status | modules/status.py |
+| Prévisualiser les filtres | DiagnosticRule | modules/preview.py |
 | Charger des recherches nommées | Search | modules/config.py |
 | Dédupliquer les alertes entre recherches | Notifier | modules/dedup.py |
 | Surveiller les nouveaux identifiants | Source | modules/monitor.py |
@@ -265,3 +266,20 @@ Pour valider sur l’hôte cible, noter le dernier succès et le nombre
 d’alertes en attente, puis comparer ces valeurs après un redémarrage
 planifié de l’hôte. Vérifier qu’un seul bot tourne et que l’historique
 est repris. Terminer les contrôles V1 et V2 de la feuille de route.
+
+## Prévisualisation des filtres (C1)
+
+```sh
+python3 watch.py --preview 'https://www.vinted.fr/catalog?search_text=veste' --include veste --exclude lot --max-price 25
+python3 watch.py --preview --config searches.example.json
+```
+
+La commande lit une page par recherche puis quitte. Elle affiche les totaux
+et jusqu’à trois exemples par groupe. Les motifs de rejet peuvent se cumuler.
+Une exclusion prime sur une inclusion. Les données manquantes sont signalées
+quand le filtre correspondant est actif.
+
+Aucun accès SQLite ni envoi Discord, même avec `--discord`. Les annonces
+déjà connues peuvent apparaître. En cas d’échec, les autres recherches sont
+traitées puis la commande signale un aperçu incomplet. Les options de
+planification et `--status` sont incompatibles avec `--preview`.

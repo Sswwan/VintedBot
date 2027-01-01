@@ -16,6 +16,7 @@ from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
 from modules.outbox import Outbox
 from modules.status import Status, exclusive, report
+from modules.preview import preview
 from modules.price import MaxPrice
 from modules.vinted import VintedError, VintedSource
 from orchestrator import watch
@@ -41,12 +42,12 @@ def build_rules(max_price, include, exclude, brands, sizes):
     return tuple(rules)
 
 
-def run_many(args: argparse.Namespace) -> None:
+def configured_jobs(args: argparse.Namespace):
     if args.interval is not None or args.max_price is not None:
         raise ValueError("Définir interval et max_price dans le fichier")
     if args.cycles is not None and args.cycles < 1:
         raise ValueError("Nombre de cycles positif requis")
-    if str(args.db) == ":memory:":
+    if not getattr(args, "preview", False) and str(args.db) == ":memory:":
         raise ValueError("Base SQLite sur disque requise pour partager l’historique")
     jobs = {}
     urls = set()
@@ -58,6 +59,11 @@ def run_many(args: argparse.Namespace) -> None:
         rules = build_rules(search.max_price, search.include, search.exclude, search.brands, search.sizes)
         jobs[search.name] = (source, rules, search.interval)
 
+    return jobs
+
+
+def run_many(args: argparse.Namespace) -> None:
+    jobs = configured_jobs(args)
     discord = discord_target() if args.discord else None
     stop = Event()
 
@@ -94,6 +100,7 @@ def main() -> None:
     inputs.add_argument("url", nargs="?")
     inputs.add_argument("--status", action="store_true", help="Afficher le dernier état local")
     inputs.add_argument("--config", type=Path, help="Fichier JSON de recherches")
+    parser.add_argument("--preview", action="store_true", help="Tester les filtres sans envoi ni historique")
     parser.add_argument("--interval", type=int, help="Pause en secondes (60 par défaut)")
     parser.add_argument("--cycles", type=int, help="Nombre de relevés, référence comprise")
     parser.add_argument("--db", type=Path, default=Path("vinted.sqlite3"))
@@ -104,6 +111,26 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
     try:
+        if args.preview:
+            if args.status or args.cycles is not None or args.interval is not None:
+                parser.error("--preview lit une seule page sans planification ni état")
+            if args.config:
+                if args.include or args.exclude or args.brand or args.size:
+                    parser.error("Définir les filtres dans le fichier de recherches")
+                jobs = configured_jobs(args)
+            else:
+                rules = build_rules(args.max_price, args.include, args.exclude, args.brand, args.size)
+                jobs = {"Recherche unique": (VintedSource(args.url), rules, None)}
+            failed = []
+            for name, (source, rules, _) in jobs.items():
+                try:
+                    preview(name, source, rules)
+                except VintedError as exc:
+                    logging.error("%s — %s", name, exc)
+                    failed.append(name)
+            if failed:
+                raise ValueError("Aperçu incomplet — " + ", ".join(failed))
+            return
         if args.status:
             return report(args.db)
         with exclusive(args.db):
@@ -135,7 +162,7 @@ if __name__ == "__main__":
         main()
     except SystemExit as exc:
         # Docker doit pouvoir redémarrer après un crash sans boucler sur un 403.
-        if exc.code != 2 or os.environ.get("PAUSE_ON_ERROR") != "1" or "--status" in sys.argv:
+        if exc.code != 2 or os.environ.get("PAUSE_ON_ERROR") != "1" or "--status" in sys.argv or "--preview" in sys.argv:
             raise
         logging.error("Service suspendu. Corriger la cause et redémarrer le service.")
         try:
