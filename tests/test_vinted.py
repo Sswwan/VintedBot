@@ -64,3 +64,17 @@ class VintedTest(TestCase):
         with self.assertRaisesRegex(VintedError, "403"):
             VintedSource(URL).fetch()
         browser.close.assert_called_once()
+
+    def test_listing_url(self):
+        product = {"id": 42, "title": "Sac", "price": {"amount": "5", "currencyCode": "EUR"}}
+        expected = "https://www.vinted.fr/items/42-sac"
+        for value in ("/items/42-sac?referrer=catalog", expected + "#photo"):
+            item, = parse_catalog(page([{"productItem": dict(product, url=value)}]))
+            self.assertEqual(item.url, expected)
+
+    def test_untrusted_or_unrelated_url(self):
+        for value in ("https://example.org/items/42", "/items/420", "https://[", None):
+            product = {"id": 42, "title": "Sac", "url": value,
+                       "price": {"amount": "5", "currencyCode": "EUR"}}
+            item, = parse_catalog(page([{"productItem": product}]))
+            self.assertIsNone(item.url)

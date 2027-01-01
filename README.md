@@ -50,6 +50,10 @@ python3 demo.py 'https://www.vinted.fr/catalog?search_text=veste'
 python3 demo.py --html recherche.html
 ```
 
+La console affiche le titre, le prix et le lien direct de la fiche. Si le lien
+est absent, externe ou associé à un autre identifiant, l’annonce reste
+visible sans lien (`Listing.url` vaut alors `None`).
+
 Copier l’URL complète du catalogue HTTPS entre guillemets. La source conserve
 les filtres et lit uniquement la page demandée. Aucun plafond supplémentaire
 ne s’applique. Le prix exclut la protection acheteur et le port.

@@ -60,6 +60,21 @@ class _Redirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
+def _item_url(value: object, item_id: str) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return None
+    if parts.scheme or parts.netloc:
+        if parts.scheme != "https" or parts.netloc.lower() not in {"www.vinted.fr", "vinted.fr"}:
+            return None
+    if not re.fullmatch(rf"/items/{item_id}(?:-[\w.%~-]+)?/?", parts.path):
+        return None
+    return "https://www.vinted.fr" + parts.path
+
+
 def _listing(product: dict) -> Listing:
     price = product["price"]
     amount = str(price["amount"])
@@ -70,7 +85,8 @@ def _listing(product: dict) -> Listing:
     item_id = str(product["id"])
     if not item_id.isdecimal() or not isinstance(title, str) or not title.strip():
         raise VintedError("Identifiant ou titre invalide")
-    return Listing(item_id, title, int(euros) * 100 + int(fraction.ljust(2, "0")))
+    cents = int(euros) * 100 + int(fraction.ljust(2, "0"))
+    return Listing(item_id, title, cents, _item_url(product.get("url"), item_id))
 
 
 def parse_catalog(html: str) -> list[Listing]:

@@ -7,6 +7,7 @@ class Listing:
     id: str
     title: str
     price_cents: int
+    url: str | None = None
 
 
 class Source(Protocol):
