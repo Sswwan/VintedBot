@@ -1,5 +1,7 @@
 # VintedBot
 
+[Feuille de route et priorités](ROADMAP.md)
+
 Squelette modulaire en Python 3.10+.
 Sans argument, la démo utilise des annonces fictives et des prix en centimes d’euro.
 
@@ -12,7 +14,7 @@ python3 -m unittest discover -s tests
 
 `orchestrator.py` demande les annonces à Source, applique chaque Rule,
 puis appelle Notifier pour chaque annonce retenue. Une erreur interrompt
-le cycle. Aucun historique ne persiste entre deux appels.
+le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
