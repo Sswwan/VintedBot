@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="15"><title>Surveillance · VintedBot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:#152f34;font:15px/1.5 system-ui,sans-serif}
+header{background:#10383d;color:white}header div,main{max-width:1180px;padding:0 5%;margin:auto}
+header div,nav,.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header div{padding-block:19px}b{font-size:19px;letter-spacing:-.7px}b:before{content:"";display:inline-block;width:16px;height:16px;border:4px solid #6be4cc;border-radius:50%;vertical-align:-5px;margin-right:12px}
+small{font-size:13px;color:#c5e1df}.top{margin:42px 0 25px}h1{font-size:clamp(27px,4vw,36px);letter-spacing:-1.3px;margin:0}
+p,footer{margin:4px 0;color:#52686c;font-size:13px}a{text-decoration:none;color:#51676b;font-weight:600;font-size:14px}
+.top a{background:#006b68;color:white;border-radius:9px;padding:11px 18px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+article,.panel{background:white;border:1px solid #dce5e5;border-radius:15px;box-shadow:0 3px 6px #19383304}
+article{padding:18px 22px;color:#53686c;font-weight:500;font-size:14px}
+article:first-child{background:#d9f4ed;border-color:#c4e9e1;color:#136059}
+article strong{display:block;color:#173b40;font-size:34px;letter-spacing:-1px;font-weight:650}
+.panel{margin:25px 0 16px;overflow:hidden}nav{justify-content:start;padding:0 22px;gap:25px}
+nav a{padding:17px 0;border-bottom:3px solid transparent}.active{color:#006b68;border-color:currentColor}a:hover{text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:17px;border-top:1px solid #e6eceb;overflow-wrap:anywhere}
+th{font-size:12px;color:#506569;background:#f8fafa;font-weight:600;padding-block:12px}
+td:first-child,th:first-child{padding-left:22px;max-width:220px}
+span{display:inline-block;border-radius:20px;padding:4px 10px;font-weight:600;font-size:12px;white-space:nowrap}
+.ok{color:#076d50;background:#daf7e9}.warn{color:#913a16;background:#ffead8}.neutral{color:#284e86;background:#e8effb}
+.empty{text-align:center;padding:45px 10px;color:#52686c}footer{margin-bottom:40px}
+@media(max-width:800px){section{grid-template-columns:repeat(2,1fr);gap:9px}article{padding:12px}.top{margin:24px 0 18px}
+thead{display:none}table,tbody,tr,td{display:block}tr{border-top:1px solid #dce5e5;padding:12px 16px}
+td,td:first-child{max-width:none;padding:5px 0;border:0;text-align:right}td[data-label]{display:flex;align-items:center;justify-content:space-between;gap:10px}
+td[data-label]:before{content:attr(data-label);font-size:12px;flex:none;color:#52686c}nav{gap:15px;padding-inline:14px}nav a{font-size:13px}}
+</style></head>
+<body><header><div><b>VintedBot</b><small>Local · Lecture seule</small></div></header>
+<main><div class="top"><div><h1>Suivi des recherches</h1><p>Actualisé le @TIME UTC · Toutes les 15 secondes</p></div><a href="">↻ Actualiser</a></div>
+<section><article>Recherches<strong>@N0</strong></article><article>En retard<strong>@N1</strong></article><article>Files bloquées¹<strong>@N2</strong></article><article>Alertes en attente<strong>@N3</strong></article></section>
+<div class="panel"><nav><a class="@ALL" href="/">Toutes les recherches</a><a class="@ALERTS" href="/incidents">À vérifier</a></nav>
+<table><thead><tr><th>Recherche</th><th>État</th><th>Dernier succès</th><th>Prochain relevé</th><th>File Discord</th></tr></thead><tbody>@ROWS</tbody></table></div>
+<footer>Horaires en UTC. Les états enregistrés peuvent persister après l’arrêt du bot.<br>¹ Nombre de recherches avec au moins une file bloquée, suspendue ou limitée.</footer>
+</main></body></html>

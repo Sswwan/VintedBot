@@ -19,6 +19,7 @@ le cycle. En mode surveillance, Monitor conserve les identifiants dans SQLite.
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
 | Filtrer le titre, la marque et la taille | Rule | modules/filters.py |
+| Tableau local en lecture seule | snapshot | modules/dashboard.py et modules/dashboard.html |
 | État local et verrou de processus | Status | modules/status.py |
 | Prévisualiser les filtres | DiagnosticRule | modules/preview.py |
 | Charger des recherches nommées | Search | modules/config.py |
@@ -350,3 +351,27 @@ Les champs absents sont omis. SQLite conserve les valeurs au moment de la
 détection, y compris après un rejet et une relance. Les anciennes alertes
 restent compatibles. Seule l’URL de la photo est conservée. L’affichage dépend
 de sa disponibilité lors de la lecture par Discord.
+
+## Tableau de bord local (D1)
+
+Dans un deuxième terminal, lancer la commande avec la même base que la surveillance.
+
+```sh
+python3 watch.py --dashboard --db vinted.sqlite3
+```
+
+Ouvrir http://127.0.0.1:8765/ sur cette machine. Utiliser `--port 9000` pour
+changer le port. Le serveur écoute uniquement sur la boucle locale et ne
+demande aucun mot de passe. Tout utilisateur de cette machine pouvant
+accéder à ce port peut voir les noms de recherches. Ne pas mettre de secret
+dans ces noms. Le serveur ne publie ni les URL de recherche ni les jetons.
+
+Le tableau consulte SQLite en lecture seule toutes les 15 secondes.
+Les compteurs couvrent toutes les recherches enregistrées, même sous
+l’onglet « À vérifier ». Cet onglet regroupe les retards, suspensions,
+limitations, files bloquées et messages rejetés. Une recherche est en retard
+si son prochain relevé prévu est dépassé. Un tiret indique une date absente.
+Les états historiques ne garantissent pas que le bot tourne actuellement.
+
+Le serveur est indépendant de la surveillance. Ctrl+C dans son terminal
+ferme uniquement le tableau. Docker Compose ne publie aucun port par défaut.

@@ -11,6 +11,7 @@ from pathlib import Path
 from modules.config import load_searches
 from modules.dedup import Deduplicated
 from modules.console import Console
+from modules.dashboard import serve
 from modules.discord import Discord, DiscordError
 from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
@@ -100,6 +101,8 @@ def main() -> None:
     inputs.add_argument("url", nargs="?")
     inputs.add_argument("--retry", type=int, metavar="ID", help="Remettre une alerte isolée en file")
     inputs.add_argument("--resume-discord", action="store_true", help="Réactiver le webhook configuré")
+    inputs.add_argument("--dashboard", action="store_true", help="Tableau local en lecture seule")
+    parser.add_argument("--port", type=int, default=8765)
     inputs.add_argument("--status", action="store_true", help="Afficher le dernier état local")
     inputs.add_argument("--config", type=Path, help="Fichier JSON de recherches")
     parser.add_argument("--preview", action="store_true", help="Tester les filtres sans envoi ni historique")
@@ -112,6 +115,15 @@ def main() -> None:
         parser.add_argument("--" + flag, action="append", default=[], help="Filtre répétable")
     parser.add_argument("--price-drops", action="store_true", help="Signaler les nouveaux prix les plus bas")
     args = parser.parse_args()
+    if args.dashboard:
+        if args.preview or args.discord:
+            parser.error("Le tableau est en lecture seule")
+        try:
+            return serve(args.db, args.port)
+        except KeyboardInterrupt:
+            return
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     if args.price_drops and (args.config or not args.url or args.preview):
         parser.error("--price-drops exige une URL en surveillance. En JSON utiliser price_drops.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
