@@ -1,0 +1,47 @@
+import json
+from io import BytesIO
+from unittest import TestCase
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+from contracts import Listing
+from modules.vinted import VintedError, VintedSource, parse_catalog
+
+URL = "https://www.vinted.fr/catalog?search_text=sac&brand_ids[]=1&brand_ids[]=2&page=2"
+
+
+def page(rows, state="SUCCESS"):
+    data = json.dumps({"items": {"items": rows, "uiState": state}}, separators=(",", ":"))
+    return "".join(f"<script>self.__next_f.push({json.dumps([1, chunk])})</script>"
+                   for chunk in (data[:13], data[13:]))
+
+
+class VintedTest(TestCase):
+    @patch("modules.vinted.build_opener")
+    def test_fetch(self, opener):
+        product = {"id": 42, "title": 'Sac "été"', "price": {
+            "amount": "10.09", "currencyCode": "EUR"}, "totalItemPrice": {"amount": "12"}}
+        request = opener.return_value.open
+        request.return_value = BytesIO(page([{"productItem": product}]).encode())
+        self.assertEqual(VintedSource(URL + "#top").fetch(), [Listing("42", 'Sac "été"', 1009)])
+        request.assert_called_once_with(URL, timeout=15)
+
+    def test_empty(self):
+        self.assertEqual(parse_catalog(page([])), [])
+
+    def test_invalid_page(self):
+        for html in ("blocked", page([], "ERROR"), page([{}])):
+            with self.assertRaises(VintedError):
+                parse_catalog(html)
+
+    def test_url(self):
+        for url in ("http://vinted.fr/catalog", "https://vinted.fr.example/catalog",
+                    "https://vinted.fr/items/123"):
+            with self.assertRaises(ValueError):
+                VintedSource(url)
+
+    @patch("modules.vinted.build_opener")
+    def test_http_error(self, opener):
+        opener.return_value.open.side_effect = HTTPError(URL, 403, "Forbidden", {}, None)
+        with self.assertRaisesRegex(VintedError, "403"):
+            VintedSource(URL).fetch()

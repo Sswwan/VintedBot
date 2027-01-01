@@ -1,7 +1,7 @@
 # VintedBot
 
 Squelette modulaire en Python 3.10+ sans dépendance externe.
-La démo utilise des annonces fictives et des prix en centimes d’euro.
+Sans argument, la démo utilise des annonces fictives et des prix en centimes d’euro.
 
 ```sh
 python3 demo.py
@@ -16,6 +16,7 @@ le cycle. Aucun historique ne persiste entre deux appels.
 
 | Besoin | Interface dans contracts.py | Exemple |
 |---|---|---|
+| Lire une recherche Vinted France | Source | modules/vinted.py |
 | Collecter les annonces | Source | modules/catalog.py |
 | Filtrer par prix | Rule | modules/price.py |
 | Envoyer une alerte | Notifier | modules/console.py |
@@ -25,4 +26,20 @@ créer `modules/brand.py` avec une méthode `accepts`, tester ce filtre seul
 puis l’ajouter au tuple des règles dans la démo. Si la marque manque dans
 Listing, étendre ce contrat et vérifier les producteurs d’annonces.
 
-Aucun accès à Vinted ni envoi externe pour le moment.
+## Recherche Vinted France
+
+```sh
+python3 demo.py 'https://www.vinted.fr/catalog?search_text=veste'
+python3 demo.py --html recherche.html
+```
+
+Copier l’URL complète du catalogue HTTPS entre guillemets. La source conserve
+les filtres et lit uniquement la page demandée. Aucun plafond supplémentaire
+ne s’applique. Le prix exclut la protection acheteur et le port.
+
+`VintedSource(url).fetch()` renvoie une liste de Listing. Une liste vide
+indique une recherche réussie sans résultat. Une erreur HTTP (403, 429…)
+ou un format non reconnu déclenche VintedError sans nouvelle tentative.
+La lecture dépend des données Next.js intégrées au HTML public. Pour tester
+hors ligne, utiliser le HTML source UTF-8 d’une page de résultats contenant
+ces données. Ne pas publier de page enregistrée avec des données personnelles.
