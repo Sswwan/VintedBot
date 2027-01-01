@@ -45,6 +45,13 @@ def _utc(value):
 def report(path: Path) -> None:
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "pauses" in tables:
+            for channel, until, reason in db.execute("SELECT channel, until, reason FROM pauses"):
+                state = "suspendue" if until is None else "reprise dès " + _utc(until)
+                print(f"Destination …{channel[-4:]} | {state} | {reason}")
+        if "rejected" in tables:
+            for number, item, reason in db.execute("SELECT id, item_id, reason FROM rejected"):
+                print(f"Échec #{number} | annonce {item} | {reason}")
         if "status" not in tables:
             print("Aucun relevé enregistré")
             return

@@ -14,7 +14,7 @@ from modules.console import Console
 from modules.discord import Discord, DiscordError
 from modules.filters import Attributes, Keywords
 from modules.monitor import Monitor
-from modules.outbox import Outbox
+from modules.outbox import Outbox, resume, retry
 from modules.status import Status, exclusive, report
 from modules.preview import preview
 from modules.price import MaxPrice
@@ -98,6 +98,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Surveiller une recherche Vinted")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("url", nargs="?")
+    inputs.add_argument("--retry", type=int, metavar="ID", help="Remettre une alerte isolée en file")
+    inputs.add_argument("--resume-discord", action="store_true", help="Réactiver le webhook configuré")
     inputs.add_argument("--status", action="store_true", help="Afficher le dernier état local")
     inputs.add_argument("--config", type=Path, help="Fichier JSON de recherches")
     parser.add_argument("--preview", action="store_true", help="Tester les filtres sans envoi ni historique")
@@ -111,6 +113,16 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(threadName)s] %(message)s")
     try:
+        if args.retry is not None or args.resume_discord:
+            if args.preview:
+                parser.error("Action incompatible avec la prévisualisation")
+            with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=rw", uri=True)) as db:
+                if args.retry is not None:
+                    retry(db, args.retry)
+                else:
+                    resume(db, discord_target().channel)
+            print("Reprise programmée au prochain traitement de la file")
+            return
         if args.preview:
             if args.status or args.cycles is not None or args.interval is not None:
                 parser.error("--preview lit une seule page sans planification ni état")
@@ -162,7 +174,7 @@ if __name__ == "__main__":
         main()
     except SystemExit as exc:
         # Docker doit pouvoir redémarrer après un crash sans boucler sur un 403.
-        if exc.code != 2 or os.environ.get("PAUSE_ON_ERROR") != "1" or "--status" in sys.argv or "--preview" in sys.argv:
+        if exc.code != 2 or os.environ.get("PAUSE_ON_ERROR") != "1" or "--status" in sys.argv or "--preview" in sys.argv or "--retry" in sys.argv or "--resume-discord" in sys.argv:
             raise
         logging.error("Service suspendu. Corriger la cause et redémarrer le service.")
         try:

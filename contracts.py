@@ -36,5 +36,13 @@ class DeliveryError(RuntimeError):
     """Le canal n'a pas confirmé la livraison."""
 
 
+    def __init__(self, message: str = "Échec de livraison", *, retry_after: float | None = None,
+                 invalid: bool = False, suspended: bool = False):
+        super().__init__(message)
+        self.retry_after = retry_after
+        self.invalid = invalid
+        self.suspended = suspended
+
+
 class DiagnosticRule(Rule, Protocol):
     def reasons(self, item: Listing) -> tuple[str, ...]: ...

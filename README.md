@@ -136,9 +136,8 @@ la même transaction. Aucun réglage supplémentaire n’est nécessaire.
 La file conserve le titre, le prix et le lien observés, sans jeton Discord.
 
 En cas d’échec, la surveillance continue. Les alertes attendent dans l’ordre
-d’arrivée jusqu’à confirmation. La première erreur suspend les envois
-jusqu’au prochain relevé. Un rejet permanent peut donc bloquer la file.
-Vérifier les journaux et la configuration du webhook.
+d’arrivée jusqu’à confirmation. Les erreurs temporaires sont réessayées au
+prochain traitement. Les rejets et suspensions sont détaillés dans la section C2.
 
 Pour reprendre après redémarrage, utiliser le même fichier SQLite, la même
 URL de recherche et le même identifiant de webhook. La file est traitée avant
@@ -283,3 +282,31 @@ Aucun accès SQLite ni envoi Discord, même avec `--discord`. Les annonces
 déjà connues peuvent apparaître. En cas d’échec, les autres recherches sont
 traitées puis la commande signale un aperçu incomplet. Les options de
 planification et `--status` sont incompatibles avec `--preview`.
+
+## Incidents Discord (C2)
+
+- **429** — Toutes les recherches du webhook attendent au moins le plus long
+  délai indiqué par `Retry-After` et `retry_after` (60 secondes par défaut).
+  La reprise intervient au premier traitement de la file après cette échéance,
+  même après redémarrage.
+- **400, 413, 422** — Le message est isolé dans SQLite. Le suivant peut partir.
+- **401, 403, 404, 410** — La destination est suspendue et conserve les alertes.
+  La collecte continue. Les autres destinations restent indépendantes.
+- Une panne réseau ou une erreur serveur conserve le message en tête de file.
+
+```sh
+python3 watch.py --status
+python3 watch.py --retry 12
+python3 watch.py --resume-discord
+```
+
+Remplacer 12 par le numéro de l’échec indiqué par `--status`, après correction
+de la cause. La relance replace uniquement cette alerte en file avec ses données
+initiales. Pour une suspension, corriger la configuration du webhook puis lancer
+`--resume-discord` avec le même identifiant de webhook. Si le jeton a changé,
+redémarrer aussi le processus avec le nouveau secret. Les messages ne sont pas
+transférés vers un autre webhook. Ces commandes ne forcent aucun envoi immédiat
+et ne raccourcissent pas une limitation de débit.
+
+Utiliser le même `--db` que la surveillance. Sous Compose, par exemple,
+`docker compose exec bot python watch.py --db /data/vinted.sqlite3 --retry 12`.
