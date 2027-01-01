@@ -23,7 +23,7 @@ class VintedTest(TestCase):
             "amount": "10.09", "currencyCode": "EUR"}, "totalItemPrice": {"amount": "12"}}
         request = opener.return_value.open
         request.return_value = BytesIO(page([{"productItem": product}]).encode())
-        self.assertEqual(VintedSource(URL + "#top").fetch(), [Listing("42", 'Sac "été"', 1009)])
+        self.assertEqual(VintedSource(URL + "#top", browser=False).fetch(), [Listing("42", 'Sac "été"', 1009)])
         request.assert_called_once_with(URL, timeout=15)
 
     def test_empty(self):
@@ -44,4 +44,23 @@ class VintedTest(TestCase):
     def test_http_error(self, opener):
         opener.return_value.open.side_effect = HTTPError(URL, 403, "Forbidden", {}, None)
         with self.assertRaisesRegex(VintedError, "403"):
+            VintedSource(URL, browser=False).fetch()
+
+    @patch("playwright.sync_api.sync_playwright")
+    def test_browser(self, start):
+        browser = start.return_value.__enter__.return_value.chromium.launch.return_value
+        tab = browser.new_page.return_value
+        tab.url = URL
+        tab.content.return_value = page([])
+        self.assertEqual(VintedSource(URL).fetch(), [])
+        tab.goto.assert_called_once_with(URL, wait_until="domcontentloaded", timeout=30000)
+        browser.close.assert_called_once()
+
+    @patch("playwright.sync_api.sync_playwright")
+    def test_browser_denied(self, start):
+        browser = start.return_value.__enter__.return_value.chromium.launch.return_value
+        response = browser.new_page.return_value.goto.return_value
+        response.ok, response.status = False, 403
+        with self.assertRaisesRegex(VintedError, "403"):
             VintedSource(URL).fetch()
+        browser.close.assert_called_once()

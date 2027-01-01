@@ -1,6 +1,6 @@
 # VintedBot
 
-Squelette modulaire en Python 3.10+ sans dépendance externe.
+Squelette modulaire en Python 3.10+.
 Sans argument, la démo utilise des annonces fictives et des prix en centimes d’euro.
 
 ```sh
@@ -27,6 +27,20 @@ puis l’ajouter au tuple des règles dans la démo. Si la marque manque dans
 Listing, étendre ce contrat et vérifier les producteurs d’annonces.
 
 ## Recherche Vinted France
+
+Installer les dépendances avant les tests ou la lecture en ligne.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 -m playwright install chromium
+```
+
+Par défaut, Playwright ouvre une session Chromium temporaire sans compte
+et la ferme après lecture. Le module utilise le binaire chromium du PATH
+si disponible, sinon celui de Playwright. La vérification TLS reste active.
+Une vérification interactive ou un refus HTTP interrompt la lecture.
+Le mode HTTP simple reste accessible via `VintedSource(url, browser=False)`.
+La démo fictive et la lecture HTML fonctionnent sans Playwright.
 
 ```sh
 python3 demo.py 'https://www.vinted.fr/catalog?search_text=veste'

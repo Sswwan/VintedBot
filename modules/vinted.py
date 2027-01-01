@@ -1,6 +1,7 @@
 """Lecture d'une page de recherche publique Vinted France."""
 import json
 import re
+import shutil
 from urllib.error import HTTPError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, build_opener
@@ -59,10 +60,13 @@ def parse_catalog(html: str) -> list[Listing]:
 
 
 class VintedSource:
-    def __init__(self, url: str):
+    def __init__(self, url: str, *, browser: bool = True):
+        self.browser = browser
         self.url = _validate(url)
 
     def fetch(self) -> list[Listing]:
+        if self.browser:
+            return _browser_fetch(self.url)
         try:
             with build_opener(_Redirects()).open(self.url, timeout=15) as response:
                 html = response.read().decode("utf-8")
@@ -72,3 +76,27 @@ class VintedSource:
         except (OSError, UnicodeError) as exc:
             raise VintedError("Impossible de lire la page Vinted") from exc
         return parse_catalog(html)
+
+
+def _browser_fetch(url: str) -> list[Listing]:
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError as exc:
+        raise VintedError("Installer Playwright et Chromium (voir README)") from exc
+
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            try:
+                page = browser.new_page(locale="fr-FR")
+                response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                if response is None:
+                    raise VintedError("Aucune réponse du catalogue")
+                if not response.ok:
+                    raise VintedError(f"Vinted a répondu HTTP {response.status}")
+                _validate(page.url)
+                return parse_catalog(page.content())
+            finally:
+                browser.close()
+    except Error as exc:
+        raise VintedError(f"Échec de Chromium : {str(exc).splitlines()[0]}") from exc
